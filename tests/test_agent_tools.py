@@ -107,15 +107,15 @@ def test_all_version_numbers_agree():
     import grokmap
 
     root = Path(__file__).resolve().parent.parent
-    server = json.loads((root / "server.json").read_text())
-    mcp_pkg = tomllib.loads((root / "packages/grokmap-mcp/pyproject.toml").read_text())["project"]
+    server = json.loads((root / "server.json").read_text(encoding="utf-8"))
+    mcp_pkg = tomllib.loads((root / "packages/grokmap-mcp/pyproject.toml").read_text(encoding="utf-8"))["project"]
     versions = {
-        tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"],
+        tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"],
         mcp_pkg["version"],
         server["version"],
         server["packages"][0]["version"],
-        json.loads((root / ".claude-plugin/plugin.json").read_text())["version"],
-        json.loads((root / "editors/vscode/package.json").read_text())["version"],
+        json.loads((root / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"],
+        json.loads((root / "editors/vscode/package.json").read_text(encoding="utf-8"))["version"],
         grokmap.__version__,
     }
     assert len(versions) == 1, versions
