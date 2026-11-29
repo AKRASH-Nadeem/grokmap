@@ -11,6 +11,7 @@
 [![VS Code](https://img.shields.io/visual-studio-marketplace/v/aadithya-kl.grokmap?label=VS%20Code&logo=visualstudiocode&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.Aadithya--kl%2Fgrokmap-6e56cf)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Aadithya-kl/grokmap)
 [![Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap/badges/score.svg?v=0.3.1)](https://glama.ai/mcp/servers/Aadithya-kl/grokmap)
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/aadithya-kl/grokmap)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Aadithya-kl/grokmap/badge)](https://scorecard.dev/viewer/?uri=github.com/Aadithya-kl/grokmap)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
@@ -157,7 +158,7 @@ Prefer Docker? `docker build -t grokmap-mcp .` in this repo, then use `docker ru
 
 [![Grok-map MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap/badges/card.svg?v=0.3.1)](https://glama.ai/mcp/servers/Aadithya-kl/grokmap)
 
-Plus a `quiz_me` prompt. Every tool returns structured results with a published output schema, so agents read fields instead of parsing text. Everything runs locally on your git history: no network calls, no API keys. Find it in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Aadithya-kl/grokmap) (`io.github.Aadithya-kl/grokmap`), on [Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap) and on [cursor.directory](https://cursor.directory/plugins/grokmap).
+Plus a `quiz_me` prompt. Every tool returns structured results with a published output schema, so agents read fields instead of parsing text. Everything runs locally on your git history: no network calls, no API keys. Find it in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Aadithya-kl/grokmap) (`io.github.Aadithya-kl/grokmap`), on [Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap), [mcpservers.org](https://mcpservers.org/servers/aadithya-kl/grokmap) and [cursor.directory](https://cursor.directory/plugins/grokmap).
 
 <a id="vs-code-extension"></a>
 ### VS Code extension: a dashboard, quizzes and the gutter
