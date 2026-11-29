@@ -19,7 +19,7 @@
 
 **[▶ Live demo](https://aadithya-kl.github.io/grokmap/demo/)** · [Website](https://aadithya-kl.github.io/grokmap/) · [Study: how much of open source is AI-written?](https://aadithya-kl.github.io/grokmap/study/) · [Install](#install) · [Agent skill](#add-the-skill-to-your-coding-agent) · [MCP server](#mcp-server) · [VS Code](#vs-code-extension-a-dashboard-quizzes-and-the-gutter) · [CI and PR comments](#in-ci)
 
-🌐 **English** · [简体中文](docs/i18n/README.zh-CN.md) · [繁體中文](docs/i18n/README.zh-TW.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Deutsch](docs/i18n/README.de.md) · [Français](docs/i18n/README.fr.md) · [Русский](docs/i18n/README.ru.md) · [हिन्दी](docs/i18n/README.hi.md)
+🌐 **English** · [简体中文](docs/i18n/README.zh-CN.md) · [繁體中文](docs/i18n/README.zh-TW.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Deutsch](docs/i18n/README.de.md) · [Français](docs/i18n/README.fr.md) · [Русский](docs/i18n/README.ru.md) · [हिन्दी](docs/i18n/README.hi.md) · [தமிழ்](docs/i18n/README.ta.md)
 
 <img src="docs/demo.gif" alt="A coding agent calls Grok-map before editing a payments module, sees risk: very high because 35 AI-written lines were never checked, keeps the change small, quizzes the developer and records the result; in the editor the gutter turns from red to green" width="900">
 
@@ -173,7 +173,7 @@ The [Grok-map extension](editors/vscode) adds a **Grok-map panel** to the sideba
 - **Files or folders, code only:** see which areas nobody understands, with tests, docs and data left out by default. Hover a row to quiz, mark as reviewed, or ignore it.
 - **Progress and critical paths:** what you and the team checked this week, the understood-% trend, and critical folders shown and quizzed first.
 - **Hand-off:** with no model, one click passes the quiz to Claude Code, Copilot Chat, Kilo Code, Cline, Roo Code or Cursor.
-- **Your language:** the panel, the gutter and the quiz questions come in English, Chinese (simplified and traditional), Japanese, Korean, Spanish, Portuguese, German, French, Russian or Hindi. It follows VS Code, or pick one in ⚙ Settings.
+- **Your language:** the panel, the gutter and the quiz questions come in English, Chinese (simplified and traditional), Japanese, Korean, Spanish, Portuguese, German, French, Russian, Hindi or Tamil. It follows VS Code, or pick one in ⚙ Settings.
 
 ![The Grok-map panel in VS Code](docs/vscode-panel.png)
 

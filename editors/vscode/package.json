@@ -189,7 +189,8 @@
             "de",
             "fr",
             "ru",
-            "hi"
+            "hi",
+            "ta"
           ],
           "enumItemLabels": [
             "Auto",
@@ -203,7 +204,8 @@
             "Deutsch",
             "Français",
             "Русский",
-            "हिन्दी"
+            "हिन्दी",
+            "தமிழ்"
           ],
           "description": "%config.language%"
         }

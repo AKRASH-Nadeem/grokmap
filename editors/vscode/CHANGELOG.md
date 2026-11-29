@@ -2,7 +2,7 @@
 
 ## 0.7.3
 
-- **Your language**: the panel, messages, gutter hover, commands and walkthrough in English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Deutsch, Français, Русский and हिन्दी. It follows VS Code, or choose one under **Settings → Language**. Quizzes are written and graded in that language too.
+- **Your language**: the panel, messages, gutter hover, commands and walkthrough in English, 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Deutsch, Français, Русский, हिन्दी and தமிழ். It follows VS Code, or choose one under **Settings → Language**. Quizzes are written and graded in that language too.
 - Long text (errors, paths) now wraps inside its card.
 - If the `grokmap` tool is too old, the panel offers **Update now**.
 
