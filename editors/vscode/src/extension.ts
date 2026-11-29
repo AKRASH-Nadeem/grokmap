@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { config, run } from "./cli";
+import { tn, tr } from "./i18n";
 import { GrokmapPanel } from "./panel";
 import {
   DECORATED,
@@ -42,7 +43,7 @@ export function activate(context: vscode.ExtensionContext): void {
     status,
     vscode.commands.registerCommand("grokmap.toggle", () => {
       enabled = !enabled;
-      vscode.window.setStatusBarMessage(`Grok-map colours ${enabled ? "on" : "off"}`, 2500);
+      vscode.window.setStatusBarMessage(enabled ? tr("Grok-map colours on") : tr("Grok-map colours off"), 2500);
       refreshVisible();
     }),
     vscode.commands.registerCommand("grokmap.refresh", () => refreshVisible(true)),
@@ -60,6 +61,10 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.workspace.onDidCloseTextDocument((doc) => cache.delete(doc.uri.toString())),
     vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("grokmap.language")) {
+        panel?.applyLanguage();
+        updateStatus();
+      }
       if (e.affectsConfiguration("grokmap")) {
         enabled = config().get<boolean>("enabled", true);
         buildDecorationTypes(context);
@@ -191,15 +196,18 @@ function warnMissing(): void {
   warnedMissing = true;
   void vscode.window
     .showWarningMessage(
-      'grokmap needs its command-line tool. Install it with "pip install grokmap" (or set grokmap.command, e.g. to "uvx grokmap").',
-      "Use uvx",
-      "Open settings",
+      tr("Grok-map needs its command-line tool. Install it with {install} (or set grokmap.command, for example to {uvx}).", {
+        install: '"pip install grokmap"',
+        uvx: '"uvx grokmap"',
+      }),
+      tr("Use uvx"),
+      tr("Open settings"),
     )
     .then((choice) => {
-      if (choice === "Use uvx") {
+      if (choice === tr("Use uvx")) {
         void config().update("command", "uvx grokmap", vscode.ConfigurationTarget.Global);
         warnedMissing = false;
-      } else if (choice === "Open settings") {
+      } else if (choice === tr("Open settings")) {
         void vscode.commands.executeCommand("workbench.action.openSettings", "grokmap.command");
       }
     });
@@ -214,7 +222,7 @@ function paint(editor: vscode.TextEditor, data: FileData | undefined): void {
       if (!DECORATED.includes(span.state)) continue;
       const start = Math.min(span.start - 1, lastLine);
       const end = Math.min(span.end - 1, lastLine);
-      const hover = new vscode.MarkdownString(hoverMarkdown(span, data.commits ?? {}, quizUri));
+      const hover = new vscode.MarkdownString(hoverMarkdown(span, data.commits ?? {}, quizUri, tr));
       hover.isTrusted = { enabledCommands: ["grokmap.quiz"] };
       const list = byState.get(span.state) ?? [];
       list.push({ range: new vscode.Range(start, 0, end, 0), hoverMessage: hover });
@@ -234,7 +242,7 @@ function updateStatus(): void {
   }
   const debt = data!.summary!.debt_pct;
   status.text = `$(${debt >= 35 ? "warning" : "pass"}) ${text}`;
-  status.tooltip = statusTooltip(data!);
+  status.tooltip = statusTooltip(data!, tr);
   status.show();
 }
 
@@ -253,7 +261,7 @@ async function quiz(arg?: vscode.Uri | string): Promise<void> {
 async function quizBrief(arg?: vscode.Uri | string): Promise<void> {
   const uri = typeof arg === "string" ? vscode.Uri.parse(arg) : arg ?? vscode.window.activeTextEditor?.document.uri;
   if (!uri || uri.scheme !== "file") {
-    void vscode.window.showInformationMessage("Open a file in a git repository to get a Grok-map quiz.");
+    void vscode.window.showInformationMessage(tr("Open a file in a git repository to get a Grok-map quiz."));
     return;
   }
   const doc = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
@@ -263,7 +271,7 @@ async function quizBrief(arg?: vscode.Uri | string): Promise<void> {
     // quiz takes repository-relative paths; `lines` tells us this file's
     const info = cache.get(uri.toString()) ?? (JSON.parse(await run(["lines", uri.fsPath, "--json"], cwd)) as FileData);
     if (!info.tracked) {
-      void vscode.window.showInformationMessage(`Grok-map: ${info.note ?? "this file is not tracked."}`);
+      void vscode.window.showInformationMessage(`Grok-map: ${info.note ?? tr("this file is not tracked.")}`);
       return;
     }
     const brief = await run(["quiz", info.path], cwd);
@@ -271,12 +279,12 @@ async function quizBrief(arg?: vscode.Uri | string): Promise<void> {
     const shown = await vscode.workspace.openTextDocument({ language: "markdown", content: brief });
     await vscode.window.showTextDocument(shown, { viewColumn: vscode.ViewColumn.Beside, preview: true });
     void vscode.window.showInformationMessage(
-      "Quiz brief copied. Paste it into your coding agent's chat (Copilot Chat, Claude Code, Cursor): it asks you the questions and records your result.",
+      tr("Quiz brief copied. Paste it into your coding agent's chat (Copilot Chat, Claude Code, Cursor): it asks you the questions and records your result."),
     );
   } catch (err) {
     const e = err as NodeJS.ErrnoException & { stderr?: string };
     if (e.code === "ENOENT") warnMissing();
-    else void vscode.window.showErrorMessage(`Grok-map quiz failed: ${e.stderr || e.message}`);
+    else void vscode.window.showErrorMessage(tr("Grok-map quiz failed: {error}", { error: e.stderr || e.message }));
   }
 }
 
@@ -284,18 +292,18 @@ async function who(): Promise<void> {
   const editor = vscode.window.activeTextEditor;
   const data = editor ? cache.get(editor.document.uri.toString()) : undefined;
   if (!editor || !data?.summary) {
-    void vscode.window.showInformationMessage("Grok-map has no data for this file yet.");
+    void vscode.window.showInformationMessage(tr("Grok-map has no data for this file yet."));
     return;
   }
   const s = data.summary;
-  const items: vscode.QuickPickItem[] = [
-    { label: `$(graph) Comprehension debt ${s.debt_pct}%`, description: data.critical ? "critical path" : undefined },
-    ...DECORATED.map((st) => ({ label: LABELS[st], description: `${s[st as keyof typeof s]} lines` })),
-    ...Object.entries(s.people).map(([p, n]) => ({ label: `$(person) ${p}`, description: `understands ${n} lines` })),
-    { label: "$(mortar-board) Quiz me on this file", description: "grokmap.quiz" },
-    { label: "$(layout-sidebar-left) Open the Grok-map panel", description: "grokmap.openPanel" },
+  const items: (vscode.QuickPickItem & { id?: string })[] = [
+    { label: `$(graph) ${tr("Comprehension debt {pct}%", { pct: s.debt_pct })}`, description: data.critical ? tr("critical path") : undefined },
+    ...DECORATED.map((st) => ({ label: tr(LABELS[st]), description: tn(Number(s[st as keyof typeof s]), "{n} line", "{n} lines") })),
+    ...Object.entries(s.people).map(([p, n]) => ({ label: `$(person) ${p}`, description: tn(n, "understands {n} line", "understands {n} lines") })),
+    { label: `$(mortar-board) ${tr("Quiz me on this file")}`, detail: "", id: "grokmap.quiz" },
+    { label: `$(layout-sidebar-left) ${tr("Open the Grok-map panel")}`, id: "grokmap.openPanel" },
   ];
-  const pick = await vscode.window.showQuickPick(items, { title: `Grok-map · ${data.path}` });
-  if (pick?.description === "grokmap.quiz") void quiz(editor.document.uri);
-  else if (pick?.description === "grokmap.openPanel") void vscode.commands.executeCommand("grokmap.openPanel");
+  const pick = (await vscode.window.showQuickPick(items, { title: `Grok-map · ${data.path}` })) as (vscode.QuickPickItem & { id?: string }) | undefined;
+  if (pick?.id === "grokmap.quiz") void quiz(editor.document.uri);
+  else if (pick?.id === "grokmap.openPanel") void vscode.commands.executeCommand("grokmap.openPanel");
 }

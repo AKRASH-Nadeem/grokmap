@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.7.3
+
+- **The VS Code extension speaks your language.** The panel, its messages, the gutter hover, the commands and the walkthrough are translated into Chinese (simplified and traditional), Japanese, Korean, Spanish, Portuguese (Brazil), German, French, Russian and Hindi. It follows VS Code's display language, or pick one with the new **Language** setting (also in the panel's ⚙ Settings). Quiz questions, feedback and model answers are written in the same language.
+- **READMEs in the same ten languages**, linked from the top of the README.
+- Numbers, dates and "updated 5 minutes ago" are formatted for your language, and plurals follow its rules.
+- The panel no longer lets long text, such as error messages and paths, run outside its cards.
+- When the `grokmap` tool is older than the extension needs, the panel says so and offers **Update now**.
+
 ## 0.7.2
 
 - **Progress.** `grokmap progress` (and a card in the VS Code panel):

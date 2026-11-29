@@ -115,20 +115,26 @@ export function agentName(agent: string | undefined | null): string {
   return known[agent] ?? agent;
 }
 
+/** Translates English text and fills {placeholders}; the default leaves it in English. */
+export type Translate = (en: string, vars?: Record<string, string | number>) => string;
+const english: Translate = (en, vars = {}) => en.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+
 /** Markdown for the hover over a span. `quizCommand` is a command: URI, or empty to leave it out. */
-export function hoverMarkdown(span: Span, commits: Record<string, CommitInfo>, quizCommand = ""): string {
-  const parts = [`**Grok-map · ${LABELS[span.state]}**`, "", EXPLAIN[span.state]];
+export function hoverMarkdown(span: Span, commits: Record<string, CommitInfo>, quizCommand = "", t: Translate = english): string {
+  // translations are escaped too, so a translated string can't add links or markup
+  const tm: Translate = (en, vars) => escapeMd(t(en)).replace(/\\\{(\w+)\\\}/g, (m, k: string) => (vars && k in vars ? String(vars[k]) : m));
+  const parts = [`**Grok-map · ${tm(LABELS[span.state])}**`, "", tm(EXPLAIN[span.state])];
   const c = span.sha ? commits[span.sha] : undefined;
   if (c) {
     const author = escapeMd(c.author);
-    const who = span.agent ? `${escapeMd(agentName(span.agent))} (committed by ${author})` : author;
-    parts.push("", `Written by ${who} on ${escapeMd(c.date)} in \`${escapeMd(span.sha ?? "")}\`: ${escapeMd(c.summary)}`);
+    const who = span.agent ? tm("{agent} (committed by {author})", { agent: escapeMd(agentName(span.agent)), author }) : author;
+    parts.push("", tm("Written by {who} on {date} in {sha}: {summary}", { who, date: escapeMd(c.date), sha: `\`${escapeMd(span.sha ?? "")}\``, summary: escapeMd(c.summary) }));
   }
   if (span.understoodBy.length) {
-    parts.push("", `Understood by ${span.understoodBy.map(escapeMd).join(", ")}`);
+    parts.push("", tm("Understood by {people}", { people: span.understoodBy.map(escapeMd).join(", ") }));
   }
   if (quizCommand && (span.state === "unread" || span.state === "skimmed" || span.state === "fading")) {
-    parts.push("", `[Quiz me on this](${quizCommand})`);
+    parts.push("", `[${tm("Quiz me on this")}](${quizCommand})`);
   }
   return parts.join("\n");
 }
@@ -144,14 +150,21 @@ export function statusText(data: FileData): string | undefined {
   return `Grok-map ${s.debt_pct}%`;
 }
 
-export function statusTooltip(data: FileData): string {
+export function statusTooltip(data: FileData, t: Translate = english): string {
   const s = data.summary;
   if (!s) return "Grok-map";
   const lines = [
-    `Comprehension debt ${s.debt_pct}% in this file${data.critical ? " (critical path)" : ""}`,
-    `${s.ai} of ${s.lines} lines written by AI: ${s.unread} unread, ${s.skimmed} skimmed, ${s.fading} fading, ${s.understood} understood`,
+    data.critical ? t("Comprehension debt {pct}% in this file (critical path)", { pct: s.debt_pct }) : t("Comprehension debt {pct}% in this file", { pct: s.debt_pct }),
+    t("{ai} of {lines} lines written by AI: {unread} unread, {skimmed} skimmed, {fading} fading, {understood} understood", {
+      ai: s.ai,
+      lines: s.lines,
+      unread: s.unread,
+      skimmed: s.skimmed,
+      fading: s.fading,
+      understood: s.understood,
+    }),
   ];
   const people = Object.entries(s.people);
-  lines.push(people.length ? `Understood by: ${people.map(([p, n]) => `${p} (${n})`).join(", ")}` : "Nobody has shown they understand the AI-written code here yet.");
+  lines.push(people.length ? t("Understood by {people}", { people: people.map(([p, n]) => `${p} (${n})`).join(", ") }) : t("Nobody has shown they understand the AI-written code here yet."));
   return lines.join("\n");
 }

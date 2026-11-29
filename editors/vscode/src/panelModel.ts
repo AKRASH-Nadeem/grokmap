@@ -338,7 +338,7 @@ export interface ProgressView {
   team: number;
   teamPeople: number;
   streak: number;
-  points: { label: string; pct: number; checked: number; me: number }[];
+  points: { start: string; label: string; pct: number; checked: number; me: number }[];
   change: number; // understood % points since the first week shown
   nowPct: number;
 }
@@ -347,7 +347,7 @@ export function progressView(p: ProgressJson | undefined): ProgressView | undefi
   if (!p?.weeks?.length) return undefined;
   const points = p.weeks.map((w) => {
     const [, m, d] = w.start.split("-").map(Number);
-    return { label: `${MONTHS[(m || 1) - 1]} ${d}`, pct: w.understood_pct, checked: w.checked, me: w.me };
+    return { start: w.start, label: `${MONTHS[(m || 1) - 1]} ${d}`, pct: w.understood_pct, checked: w.checked, me: w.me };
   });
   const first = points[0].pct;
   const last = points[points.length - 1].pct;
@@ -450,7 +450,12 @@ export function codeListing(targets: QuizTarget[], maxChars = 24000): string {
   return out.join("\n");
 }
 
-export function questionPrompt(targets: QuizTarget[], n: number): string {
+/** A line asking the AI to write in the person's language; nothing for English. */
+function inLanguage(lang: string | undefined, what: string): string[] {
+  return lang ? [`Write ${what} in ${lang}. Keep code, identifiers and the JSON keys in English.`] : [];
+}
+
+export function questionPrompt(targets: QuizTarget[], n: number, lang?: string): string {
   return [
     "You are writing a short comprehension quiz for a developer about code an AI wrote in their project.",
     "The goal: check they understand it well enough to debug it at 2am without an AI.",
@@ -464,13 +469,14 @@ export function questionPrompt(targets: QuizTarget[], n: number): string {
     "Each question must be answerable in two or three sentences. Cover different parts of the code.",
     "",
     'Reply with JSON only, no prose and no code fence: {"questions":[{"question":"...","lines":"12-30","topic":"two to four words"}]}',
+    ...inLanguage(lang, "the questions and topics"),
     "",
     "The code:",
     codeListing(targets),
   ].join("\n");
 }
 
-export function gradePrompt(targets: QuizTarget[], questions: Question[], answers: string[]): string {
+export function gradePrompt(targets: QuizTarget[], questions: Question[], answers: string[], lang?: string): string {
   const qa = questions
     .map((q, i) => `Q${i + 1} (lines ${q.lines}): ${q.question}\nA${i + 1}: ${answers[i]?.trim() || "(no answer)"}`)
     .join("\n\n");
@@ -482,6 +488,7 @@ export function gradePrompt(targets: QuizTarget[], questions: Question[], answer
     "",
     'Reply with JSON only, no prose and no code fence: {"grades":[{"score":1,"feedback":"...","answer":"..."}]}',
     `There must be exactly ${questions.length} grades, in order.`,
+    ...inLanguage(lang, "the feedback and model answers"),
     "",
     "The code:",
     codeListing(targets),
@@ -491,7 +498,7 @@ export function gradePrompt(targets: QuizTarget[], questions: Question[], answer
   ].join("\n");
 }
 
-export function explainPrompt(targets: QuizTarget[], explanation: string): string {
+export function explainPrompt(targets: QuizTarget[], explanation: string, lang?: string): string {
   return [
     "A developer explained, in their own words, code that an AI wrote in their project. Grade how well they understand it.",
     "A full score needs: what the code does, why it is built that way, and at least one edge case or failure mode.",
@@ -499,6 +506,7 @@ export function explainPrompt(targets: QuizTarget[], explanation: string): strin
     "Judge only against the code below. A fluent explanation that is wrong scores 0.",
     "",
     'Reply with JSON only, no prose and no code fence: {"score":0.5,"feedback":"one or two sentences to the developer","missing":["what they left out"],"answer":"a short model explanation"}',
+    ...inLanguage(lang, "the feedback, the missing points and the model explanation"),
     "",
     "The code:",
     codeListing(targets),

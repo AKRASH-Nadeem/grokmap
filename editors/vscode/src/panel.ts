@@ -4,6 +4,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { config, errorText, isMissing, run } from "./cli";
+import { LANGUAGES, language, languageForAI, languageStrings, resolveLanguage, setLanguage, tn, tr } from "./i18n";
+import type { Strings } from "./i18n";
 import type { FileData } from "./model";
 import {
   Assistant,
@@ -89,6 +91,8 @@ interface SettingsView {
   model?: string;
   models: { id: string; name: string }[];
   command: string;
+  language: string; // "auto" or a language id
+  languages: { id: string; name: string }[];
 }
 
 /** CLI arguments for a quiz scope: a path, "" for the whole repository, or "diff:<base>" for a branch. */
@@ -154,6 +158,7 @@ export interface ViewState {
   error?: string;
   command: string;
   updated?: string;
+  i18n: { lang: string; strings: Strings };
 }
 
 /** The Grok-map panel: a sidebar view, and the same page in an editor tab on request. */
@@ -179,6 +184,24 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       assistants: [],
       command: this.command(),
       codeOnly: context.globalState?.get<boolean>("grokmap.codeOnly", true) ?? true,
+      i18n: { lang: "en", strings: {} },
+    };
+    this.applyLanguage();
+  }
+
+  /** Load the language from the grokmap.language setting (or VS Code's own) and redraw. */
+  applyLanguage(): void {
+    setLanguage(resolveLanguage(config().get<string>("language", "auto"), vscode.env?.language), this.context.extensionPath ?? "");
+    this.state.i18n = { lang: language(), strings: languageStrings() };
+    if (this.state.settings) this.state.settings = { ...this.state.settings, ...this.languageSettings() };
+    this.post();
+  }
+
+  private languageSettings(): Pick<SettingsView, "language" | "languages"> {
+    const auto = LANGUAGES.find((l) => l.id === resolveLanguage("auto", vscode.env?.language));
+    return {
+      language: config().get<string>("language", "auto"),
+      languages: [{ id: "auto", name: auto?.name ?? "English" }, ...LANGUAGES.map((l) => ({ id: l.id, name: l.name }))],
     };
   }
 
@@ -303,17 +326,17 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       .filter((r, i, all) => all.findIndex((x) => x.path === r.path) === i)
       .map((r) => ({
         label: `$(repo) ${r.name}`,
-        description: r.path === current ? "current" : r.kind === "ws" ? "open in this window" : undefined,
+        description: r.path === current ? tr("current") : r.kind === "ws" ? tr("open in this window") : undefined,
         detail: r.path,
         act: "use" as const,
         path: r.path,
       }));
     items.push(
       { label: "", kind: vscode.QuickPickItemKind.Separator, act: "use" },
-      { label: "$(folder-opened) Choose a folder…", act: "choose" },
+      { label: `$(folder-opened) ${tr("Choose a folder…")}`, act: "choose" },
     );
-    if (current) items.push({ label: "$(close) Close repository", description: "back to the start screen", act: "close" });
-    const pick = await vscode.window.showQuickPick(items, { title: "Grok-map: repository", placeHolder: "Switch to another repository" });
+    if (current) items.push({ label: `$(close) ${tr("Close repository")}`, description: tr("back to the start screen"), act: "close" });
+    const pick = await vscode.window.showQuickPick(items, { title: tr("Grok-map: repository"), placeHolder: tr("Switch to another repository") });
     if (!pick) return;
     if (pick.act === "choose") await this.chooseRepo();
     else if (pick.act === "close") await this.closeRepo();
@@ -332,8 +355,8 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       canSelectFolders: true,
       canSelectFiles: false,
       canSelectMany: false,
-      openLabel: "Use this repository",
-      title: "Grok-map: choose a git repository",
+      openLabel: tr("Use this repository"),
+      title: tr("Grok-map: choose a git repository"),
     });
     if (picked?.[0]) await this.useRepo(picked[0].fsPath);
   }
@@ -479,19 +502,20 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     const repo = this.state.repo?.path;
     if (!repo) return;
     if (!remove) {
+      const yes = tr("Mark critical");
       const ok = await vscode.window.showInformationMessage(
-        `Mark ${rel} as a critical path?`,
-        { modal: true, detail: "Critical paths are listed first and get their own quiz. It's added to critical in .grokmap.toml; commit that file so your team sees it too." },
-        "Mark critical",
+        tr("Mark {path} as a critical path?", { path: rel }),
+        { modal: true, detail: tr("Critical paths are listed first and get their own quiz. It's added to critical in .grokmap.toml; commit that file so your team sees it too.") },
+        yes,
       );
-      if (ok !== "Mark critical") return;
+      if (ok !== yes) return;
     }
     try {
       await run(["critical", ...(remove ? ["--remove"] : []), rel], repo);
       await this.load();
       if (this.state.settings) await this.openSettings();
     } catch (err) {
-      void vscode.window.showErrorMessage(`Grok-map couldn't update the critical paths: ${errorText(err)}`);
+      void vscode.window.showErrorMessage(tr("Grok-map couldn't update the critical paths: {error}", { error: errorText(err) }));
     }
   }
 
@@ -504,7 +528,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       await this.load();
       await this.openSettings();
     } catch (err) {
-      void vscode.window.showErrorMessage(`Grok-map couldn't update the ignored paths: ${errorText(err)}`);
+      void vscode.window.showErrorMessage(tr("Grok-map couldn't update the ignored paths: {error}", { error: errorText(err) }));
     }
   }
 
@@ -520,6 +544,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       model: (models.find((m) => m.id === preferred) ?? models[0])?.id,
       models: models.map((m) => ({ id: m.id, name: m.name })),
       command: this.command(),
+      ...this.languageSettings(),
     };
     this.set({ settings: { ...(this.state.settings ?? {}), ...local } });
     if (!repo) return;
@@ -565,10 +590,17 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
         case "model":
           await this.context.globalState.update("grokmap.model", String(value));
           break;
+        case "language": {
+          const v = String(value);
+          const ok = v === "auto" || LANGUAGES.some((l) => l.id === v);
+          await config().update("language", ok && v !== "auto" ? v : undefined, vscode.ConfigurationTarget.Global);
+          this.applyLanguage();
+          break;
+        }
       }
       await this.openSettings();
     } catch (err) {
-      void vscode.window.showErrorMessage(`Grok-map couldn't save that setting: ${errorText(err)}`);
+      void vscode.window.showErrorMessage(tr("Grok-map couldn't save that setting: {error}", { error: errorText(err) }));
     }
   }
 
@@ -576,18 +608,23 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
   private async ignore(rel: string, folder: boolean): Promise<void> {
     const repo = this.state.repo?.path;
     if (!repo) return;
-    const what = folder ? `the folder ${rel}` : rel;
+    const yes = tr("Ignore");
     const ok = await vscode.window.showInformationMessage(
-      `Leave ${what} out of Grok-map?`,
-      { modal: true, detail: "It's added to exclude in .grokmap.toml, so it no longer counts anywhere. Commit that file so your team skips it too. Undo with: grokmap ignore --remove " + rel },
-      "Ignore",
+      folder ? tr("Leave the folder {path} out of Grok-map?", { path: rel }) : tr("Leave {path} out of Grok-map?", { path: rel }),
+      {
+        modal: true,
+        detail: tr("It's added to exclude in .grokmap.toml, so it no longer counts anywhere. Commit that file so your team skips it too. Undo with: {command}", {
+          command: `grokmap ignore --remove ${rel}`,
+        }),
+      },
+      yes,
     );
-    if (ok !== "Ignore") return;
+    if (ok !== yes) return;
     try {
       await run(["ignore", rel], repo);
       await this.load();
     } catch (err) {
-      void vscode.window.showErrorMessage(`Grok-map couldn't ignore ${rel}: ${errorText(err)}`);
+      void vscode.window.showErrorMessage(tr("Grok-map couldn't ignore {path}: {error}", { path: rel, error: errorText(err) }));
     }
   }
 
@@ -595,21 +632,22 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
   private async review(rel: string): Promise<void> {
     const repo = this.state.repo?.path;
     if (!repo) return;
+    const yes = tr("I reviewed it");
     const ok = await vscode.window.showInformationMessage(
-      `Record that you reviewed ${rel}?`,
+      tr("Record that you reviewed {path}?", { path: rel }),
       {
         modal: true,
-        detail: "A review counts as skimmed (half understood), not understood. To count fully, take a quiz. This adds a line to .grokmap/ledger.jsonl.",
+        detail: tr("A review counts as skimmed (half understood), not understood. To count fully, take a quiz. This adds a line to .grokmap/ledger.jsonl."),
       },
-      "I reviewed it",
+      yes,
     );
-    if (ok !== "I reviewed it") return;
+    if (ok !== yes) return;
     try {
       await run(["mark", rel, "--score", "0.5", "--method", "review", "--note", "marked as reviewed in the VS Code panel"], repo);
       await vscode.commands.executeCommand("grokmap.refresh");
       await this.load();
     } catch (err) {
-      void vscode.window.showErrorMessage(`Grok-map couldn't record the review: ${errorText(err)}`);
+      void vscode.window.showErrorMessage(tr("Grok-map couldn't record the review: {error}", { error: errorText(err) }));
     }
   }
 
@@ -774,8 +812,8 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     this.cancel?.cancel();
     this.targets = [];
     const diffBase = scope.startsWith("diff:") ? scope.slice(5) : undefined;
-    const title = diffBase ? "This branch" : scope === "critical:" ? "Critical paths" : scope ? path.basename(scope) : "Code nobody has checked";
-    this.set({ quiz: { scope, title, phase: "loading", message: "Finding the code to quiz you on…" } });
+    const title = diffBase ? tr("This branch") : scope === "critical:" ? tr("Critical paths") : scope ? path.basename(scope) : tr("Code nobody has checked");
+    this.set({ quiz: { scope, title, phase: "loading", message: tr("Finding the code to quiz you on…") } });
     try {
       const args = ["quiz", ...quizScopeArgs(scope), "--format", "json", "--max-lines", "160"];
       const q = JSON.parse(await run(args, this.state.repo!.path)) as QuizJson;
@@ -793,7 +831,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
         message: undefined,
         title: q.targets.length === 1 && !diffBase && scope !== "critical:" ? path.basename(q.targets[0].path) : title,
         lines: totalLines(q.targets),
-        span: q.targets.length === 1 ? `lines ${rangesText(q.targets[0].ranges)}` : `${q.targets.length} files`,
+        span: q.targets.length === 1 ? tr("lines {range}", { range: rangesText(q.targets[0].ranges) }) : tn(q.targets.length, "{n} file", "{n} files"),
         files: q.targets.map((t) => ({ path: t.path, span: rangesText(t.ranges), lines: Object.keys(t.lines).length, tools: t.tools.map(toolName) })),
         truncated: q.truncated,
         depth,
@@ -826,10 +864,10 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       this.setQuiz({ phase: "explain", depth, mode, model: model.name, grades: undefined, answers: undefined });
       return;
     }
-    this.setQuiz({ phase: "loading", depth, mode, model: model.name, message: "Reading the code and writing your questions…" });
+    this.setQuiz({ phase: "loading", depth, mode, model: model.name, message: tr("Reading the code and writing your questions…") });
     try {
       const n = questionCount(this.targets, depth);
-      const reply = await this.ask(model, questionPrompt(this.targets, n));
+      const reply = await this.ask(model, questionPrompt(this.targets, n, languageForAI()));
       const questions = readQuestions(parseJsonReply(reply), n);
       this.setQuiz({ phase: "asking", questions, answers: questions.map(() => ""), message: undefined });
     } catch (err) {
@@ -844,8 +882,8 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     this.setQuiz({
       phase: lm ? "choose" : "error",
       message: lm
-        ? `VS Code's AI couldn't run the quiz (${text}). You can run it with your assistant instead.`
-        : `Something went wrong: ${text}`,
+        ? tr("VS Code's AI couldn't run the quiz ({error}). You can run it with your assistant instead.", { error: text })
+        : tr("Something went wrong: {error}", { error: text }),
     });
   }
 
@@ -854,18 +892,18 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     const quiz = this.state.quiz;
     if (!quiz?.questions || !this.targets.length) return;
     const full = quiz.questions.map((_, i) => answers[i] ?? "");
-    this.setQuiz({ phase: "grading", answers: full, message: "Grading your answers…" });
+    this.setQuiz({ phase: "grading", answers: full, message: tr("Grading your answers…") });
     try {
       let grades: Grade[];
       if (full.every(isBlank)) {
-        grades = full.map(() => ({ score: 0, feedback: "Not answered.", answer: "" }));
+        grades = full.map(() => ({ score: 0, feedback: tr("Not answered."), answer: "" }));
       } else {
         const model = await this.model();
         if (!model) {
           this.setQuiz({ phase: "choose" });
           return;
         }
-        const reply = await this.ask(model, gradePrompt(this.targets, quiz.questions, full));
+        const reply = await this.ask(model, gradePrompt(this.targets, quiz.questions, full, languageForAI()));
         grades = enforceBlanks(readGrades(parseJsonReply(reply), quiz.questions.length), full);
       }
       await this.finish(grades, "quiz");
@@ -879,19 +917,19 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
   private async gradeExplanation(text: string): Promise<void> {
     const quiz = this.state.quiz;
     if (!quiz || !this.targets.length) return;
-    const question = "Explain this code in your own words: what it does, why it's built this way, and how it can fail.";
-    this.setQuiz({ phase: "grading", explanation: text, message: "Reading your explanation…" });
+    const question = tr("Explain this code in your own words: what it does, why it's built this way, and how it can fail.");
+    this.setQuiz({ phase: "grading", explanation: text, message: tr("Reading your explanation…") });
     try {
       let g: Grade & { missing: string[] };
       if (isBlank(text) || text.trim().length < 20) {
-        g = { score: 0, feedback: "That's too short to show you understand it.", answer: "", missing: [] };
+        g = { score: 0, feedback: tr("That's too short to show you understand it."), answer: "", missing: [] };
       } else {
         const model = await this.model();
         if (!model) {
           this.setQuiz({ phase: "choose" });
           return;
         }
-        g = readExplainGrade(parseJsonReply(await this.ask(model, explainPrompt(this.targets, text))), text);
+        g = readExplainGrade(parseJsonReply(await this.ask(model, explainPrompt(this.targets, text, languageForAI()))), text);
       }
       this.setQuiz({ questions: [{ question, lines: rangesText(this.targets[0].ranges), topic: "" }], answers: [text], missing: g.missing });
       await this.finish([g], "explain");
@@ -906,7 +944,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     this.setQuiz({ phase: "done", grades, score, verdict: verdict(score, PASS_SCORE), message: undefined, saved: undefined, committed: undefined, canCommit: false });
     // the ledger counts any record below the pass score as skimmed, so a zero isn't recorded
     if (score > 0) await this.record(score, this.state.quiz?.model ?? "VS Code's AI", method);
-    else this.setQuiz({ saved: "Nothing was recorded, so this code still counts as unchecked." });
+    else this.setQuiz({ saved: tr("Nothing was recorded, so this code still counts as unchecked.") });
   }
 
   private async record(score: number, modelName: string, method: Mode): Promise<void> {
@@ -916,12 +954,12 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     try {
       await run(markArgs(this.targets, score, `${how} in the VS Code panel, graded by ${modelName}`, method), repo);
       const lines = totalLines(this.targets);
-      this.setQuiz({ saved: `Saved to the ledger for ${lines} line${lines === 1 ? "" : "s"}.`, canCommit: true });
+      this.setQuiz({ saved: tn(lines, "Saved to the ledger for {n} line.", "Saved to the ledger for {n} lines."), canCommit: true });
       void vscode.commands.executeCommand("setContext", "grokmap.quizDone", true);
       await vscode.commands.executeCommand("grokmap.refresh");
       await this.load();
     } catch (err) {
-      this.setQuiz({ saved: `Couldn't save the result: ${errorText(err)}` });
+      this.setQuiz({ saved: tr("Couldn't save the result: {error}", { error: errorText(err) }) });
     }
   }
 
@@ -937,11 +975,11 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       await git(["commit", "-m", message, "--", ledger], repo);
       const sha = (await git(["rev-parse", "--short", "HEAD"], repo)).trim();
       const branch = (await git(["rev-parse", "--abbrev-ref", "HEAD"], repo)).trim();
-      this.setQuiz({ committed: `Committed ${sha} on ${branch}. Push it with your next change so your team sees it.`, canCommit: false });
+      this.setQuiz({ committed: tr("Committed {sha} on {branch}. Push it with your next change so your team sees it.", { sha, branch }), canCommit: false });
     } catch (err) {
       const text = errorText(err);
       this.setQuiz({
-        committed: /nothing to commit|no changes added/i.test(text) ? "The ledger is already committed." : `Couldn't commit: ${text.split("\n").slice(-2).join(" ")}`,
+        committed: /nothing to commit|no changes added/i.test(text) ? tr("The ledger is already committed.") : tr("Couldn't commit: {error}", { error: text.split("\n").slice(-2).join(" ") }),
         canCommit: false,
       });
     }
@@ -968,7 +1006,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     this.cancel = new vscode.CancellationTokenSource();
     const res = await model.sendRequest(
       [vscode.LanguageModelChatMessage.User(prompt)],
-      { justification: "Grok-map writes and grades a short quiz on the code you picked." },
+      { justification: tr("Grok-map writes and grades a short quiz on the code you picked.") },
       this.cancel.token,
     );
     let text = "";
@@ -991,11 +1029,11 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
           resolve({ ok: !err, out });
         }),
       );
-    step("Looking for uv or Python…");
+    step(tr("Looking for uv or Python…"));
     const candidates: string[] = [];
     let installed = false;
     if ((await tryRun("uv", ["--version"], 20_000)).ok) {
-      step("Installing Grok-map with uv…");
+      step(tr("Installing Grok-map with {tool}…", { tool: "uv" }));
       installed = (await tryRun("uv", ["tool", "install", "--upgrade", "grokmap"])).ok;
       candidates.push("grokmap", "uvx grokmap");
     }
@@ -1003,10 +1041,10 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       const pythons = process.platform === "win32" ? ["py", "python", "python3"] : ["python3", "python"];
       for (const py of pythons) {
         if (!(await tryRun(py, ["--version"], 20_000)).ok) continue;
-        step(`Installing Grok-map with pip (${py})…`);
+        step(tr("Installing Grok-map with {tool}…", { tool: `pip (${py})` }));
         let r = await tryRun(py, ["-m", "pip", "install", "--user", "--upgrade", "grokmap"]);
         if (!r.ok && /externally.managed/i.test(r.out) && (await tryRun("pipx", ["--version"], 20_000)).ok) {
-          step("Installing Grok-map with pipx…");
+          step(tr("Installing Grok-map with {tool}…", { tool: "pipx" }));
           r = await tryRun("pipx", ["install", "--force", "grokmap"]);
         }
         installed = r.ok;
@@ -1016,10 +1054,10 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     }
     output().appendLine(log.join("\n"));
     if (!candidates.length) {
-      this.set({ install: { phase: "failed", message: "Grok-map needs Python 3.11 or newer, or uv. Install one of them, then try again." } });
+      this.set({ install: { phase: "failed", message: tr("Grok-map needs Python 3.11 or newer, or uv. Install one of them, then try again.") } });
       return;
     }
-    step("Checking it runs…");
+    step(tr("Checking it runs…"));
     // prefer a command that runs a new enough version: an old system-wide install can shadow
     // the fresh one on PATH, while `python -m grokmap` picks the user install
     let fallback: string | undefined;
@@ -1036,7 +1074,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     }
     if (fallback) {
       if (fallback !== this.command()) await config().update("command", fallback, vscode.ConfigurationTarget.Global);
-      this.set({ install: { phase: "failed", message: `Updated, but the command VS Code finds is still older than ${MIN_CLI}. Restart VS Code, or set Grok-map: Command in settings.` } });
+      this.set({ install: { phase: "failed", message: tr("Updated, but the command VS Code finds is still older than {version}. Restart VS Code, or set Grok-map: Command in settings.", { version: MIN_CLI }) } });
       await this.load();
       return;
     }
@@ -1044,8 +1082,8 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       install: {
         phase: "failed",
         message: installed
-          ? "Grok-map installed, but VS Code can't find the command. Restart VS Code, or set Grok-map: Command in settings."
-          : "The install didn't work. The details are in the Grok-map output panel.",
+          ? tr("Grok-map installed, but VS Code can't find the command. Restart VS Code, or set Grok-map: Command in settings.")
+          : tr("The install didn't work. The details are in the Grok-map output panel."),
       },
     });
   }
@@ -1086,11 +1124,11 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       const filled = target.commands.some((c) => c.chat);
       void vscode.window.showInformationMessage(
         filled
-          ? `Grok-map: the quiz is in ${target.name}. Send it to start.`
-          : `Grok-map: quiz prompt copied. Paste it into ${target.name} with ${paste} and send.`,
+          ? tr("Grok-map: the quiz is in {assistant}. Send it to start.", { assistant: target.name })
+          : tr("Grok-map: quiz prompt copied. Paste it into {assistant} with {key} and send.", { assistant: target.name, key: paste }),
       );
     } else {
-      void vscode.window.showInformationMessage(`Grok-map: quiz prompt copied. Paste it into your AI assistant's chat with ${paste}.`);
+      void vscode.window.showInformationMessage(tr("Grok-map: quiz prompt copied. Paste it into your AI assistant's chat with {key}.", { key: paste }));
     }
   }
 }

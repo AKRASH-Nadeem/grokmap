@@ -13,16 +13,65 @@
     String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   // escape, then show `code` spans the way the model writes them
   const rich = (s) => esc(s).replace(/`([^`\n]+)`/g, "<code>$1</code>");
-  const fmt = (n) => Number(n || 0).toLocaleString("en-US");
-  const pct = (n) => `${Math.round(Number(n || 0))}%`;
+
+  // ---- translations: English text is the key; the extension sends the table for the chosen language
+  let LANG = "en";
+  let STRINGS = {};
+  let NUM = new Intl.NumberFormat("en");
+  let RULES = new Intl.PluralRules("en");
+  function setLanguage(lang, strings) {
+    if (lang === LANG && strings === STRINGS) return;
+    LANG = lang || "en";
+    STRINGS = strings || {};
+    try {
+      NUM = new Intl.NumberFormat(LANG);
+      RULES = new Intl.PluralRules(LANG);
+    } catch {
+      NUM = new Intl.NumberFormat("en");
+      RULES = new Intl.PluralRules("en");
+    }
+    document.documentElement.lang = LANG;
+  }
+  // a translated string, escaped, with {placeholders} filled by values that are already HTML-safe
+  const fill = (text, vars) => esc(text).replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m));
+  const t = (en, vars) => fill(typeof STRINGS[en] === "string" && STRINGS[en] ? STRINGS[en] : en, vars);
+  // plural: the key is "one|other"; a translation may give {one, few, many, other, ...} for its language's rules
+  const tn = (n, one, other, vars) => {
+    const tr = STRINGS[`${one}|${other}`];
+    let text;
+    if (tr && typeof tr === "object") text = tr[RULES.select(n)] || tr.other || (n === 1 ? one : other);
+    else text = n === 1 ? one : other;
+    return fill(text, Object.assign({ n: fmt(n) }, vars || {}));
+  };
+  const fmt = (n) => NUM.format(Number(n || 0));
+  const pct = (n) => `${NUM.format(Math.round(Number(n || 0)))}%`;
+  const day = (iso) => {
+    try {
+      return new Intl.DateTimeFormat(LANG, { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+    } catch {
+      return iso;
+    }
+  };
+  const month = (iso) => {
+    try {
+      return new Intl.DateTimeFormat(LANG, { month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+    } catch {
+      return iso;
+    }
+  };
   const ago = (iso) => {
     const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-    if (!(m >= 1)) return "just now";
-    if (m < 60) return `${m} min ago`;
+    let rtf;
+    try {
+      rtf = new Intl.RelativeTimeFormat(LANG, { numeric: "auto" });
+    } catch {
+      rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+    }
+    if (!(m >= 1)) return rtf.format(0, "minute");
+    if (m < 60) return rtf.format(-m, "minute");
     const h = Math.round(m / 60);
-    return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+    return h < 24 ? rtf.format(-h, "hour") : rtf.format(-Math.round(h / 24), "day");
   };
-  const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? "" : "s"}`;
 
   const ICON = {
     refresh: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.5v3h-3"/></svg>',
@@ -54,27 +103,27 @@
         <circle class="value" cx="50" cy="50" r="${r}" fill="none" stroke-width="8" stroke-linecap="round"
           stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${(c * (1 - v / 100)).toFixed(2)}"/>
       </svg>
-      <div class="center"><div class="big">${pct(v)}</div><div class="cap">${esc(caption)}</div></div>
+      <div class="center"><div class="big">${pct(v)}</div><div class="cap">${caption}</div></div>
     </div>`;
   }
 
   function stateBar(s, thin) {
     const total = (s.understood || 0) + (s.fading || 0) + (s.skimmed || 0) + (s.unread || 0);
     if (!total) return `<div class="bar${thin ? " thin" : ""}"></div>`;
-    const seg = (k) => (s[k] ? `<i class="s-${k}" style="flex:${s[k]}" title="${esc(LABEL[k])}: ${fmt(s[k])} lines"></i>` : "");
+    const seg = (k) => (s[k] ? `<i class="s-${k}" style="flex:${s[k]}" title="${label(k)}: ${tn(s[k], "{n} line", "{n} lines")}"></i>` : "");
     return `<div class="bar${thin ? " thin" : ""}" aria-hidden="true">${seg("understood")}${seg("fading")}${seg("skimmed")}${seg("unread")}</div>`;
   }
-  const LABEL = { understood: "Understood", fading: "Fading", skimmed: "Only skimmed", unread: "Unchecked" };
+  const label = (k) => ({ understood: t("Understood"), fading: t("Fading"), skimmed: t("Only skimmed"), unread: t("Unchecked") })[k];
 
   function legend(s) {
     return `<div class="legend">${["unread", "skimmed", "fading", "understood"]
-      .map((k) => `<div><span class="sw s-${k}"></span><span>${LABEL[k]}</span><span class="n">${fmt(s[k])}</span></div>`)
+      .map((k) => `<div><span class="sw s-${k}"></span><span>${label(k)}</span><span class="n">${fmt(s[k])}</span></div>`)
       .join("")}</div>`;
   }
 
   function debtPill(debt) {
     const cls = debt >= 35 ? "bad" : debt >= 15 ? "warn" : "good";
-    const word = debt >= 35 ? "High debt" : debt >= 15 ? "Some debt" : "Low debt";
+    const word = debt >= 35 ? t("High debt") : debt >= 15 ? t("Some debt") : t("Low debt");
     return `<span class="pill ${cls}"><span class="dot"></span>${word} · ${pct(debt)}</span>`;
   }
 
@@ -92,12 +141,12 @@
     const repo = state && state.repo;
     return `<div class="top">
       <div class="brand"><img src="${esc(LOGO)}" alt=""><span class="word">Grok-map</span>
-        ${repo ? `<button class="repo-chip" data-act="switchRepo" title="${esc(repo.path)}: switch or close" aria-haspopup="menu">${ICON.repo}<span>${esc(repo.name)}</span><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button>` : ""}
+        ${repo ? `<button class="repo-chip" data-act="switchRepo" title="${t("{path}: switch or close", { path: esc(repo.path) })}" aria-haspopup="menu">${ICON.repo}<span>${esc(repo.name)}</span><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button>` : ""}
       </div>
-      ${state && state.refreshing ? `<span class="fresh" title="Showing the last numbers while new ones load">refreshing…</span>` : ""}
-      ${repo ? `<button class="icon-btn${state && state.refreshing ? " spin" : ""}" data-act="refresh" title="Refresh${state && state.updated ? ` (updated ${esc(ago(state.updated))})` : ""}" aria-label="Refresh">${ICON.refresh}</button>` : ""}
-      <button class="icon-btn" data-act="settings" title="Settings" aria-label="Settings">${ICON.gear}</button>
-      <button class="icon-btn" data-act="openInEditor" title="Open in an editor tab" aria-label="Open in an editor tab">${ICON.expand}</button>
+      ${state && state.refreshing ? `<span class="fresh" title="${t("Showing the last numbers while new ones load")}">${t("refreshing…")}</span>` : ""}
+      ${repo ? `<button class="icon-btn${state && state.refreshing ? " spin" : ""}" data-act="refresh" title="${state && state.updated ? t("Refresh (updated {when})", { when: esc(ago(state.updated)) }) : t("Refresh")}" aria-label="${t("Refresh")}">${ICON.refresh}</button>` : ""}
+      <button class="icon-btn" data-act="settings" title="${t("Settings")}" aria-label="${t("Settings")}">${ICON.gear}</button>
+      <button class="icon-btn" data-act="openInEditor" title="${t("Open in an editor tab")}" aria-label="${t("Open in an editor tab")}">${ICON.expand}</button>
     </div>`;
   }
 
@@ -106,41 +155,45 @@
   function noRepo() {
     const recent = (state.recent || []).slice(0, 4);
     const ws = state.workspace || [];
-    const options = [...ws.map((r) => ({ ...r, sub: "Open in this window" })), ...recent.filter((r) => !ws.some((w) => w.path === r.path)).map((r) => ({ ...r, sub: r.path }))];
+    const options = [...ws.map((r) => ({ ...r, sub: t("Open in this window") })), ...recent.filter((r) => !ws.some((w) => w.path === r.path)).map((r) => ({ ...r, sub: esc(r.path) }))];
     return `<div class="empty fade-in">
       <img class="logo" src="${esc(LOGO)}" alt="">
-      <h2>Who understands your code?</h2>
-      <p>Pick a git repository. Grok-map finds the AI-written code nobody on your team has checked, then quizzes you on it.</p>
-      <button class="btn primary" data-act="chooseRepo">${ICON.folder} Choose a repository</button>
+      <h2>${t("Who understands your code?")}</h2>
+      <p>${t("Pick a git repository. Grok-map finds the AI-written code nobody on your team has checked, then quizzes you on it.")}</p>
+      <button class="btn primary" data-act="chooseRepo">${ICON.folder} ${t("Choose a repository")}</button>
     </div>
-    ${options.length ? `<div class="section-title">Recent</div>${options
-      .map((r) => `<button class="list-btn" data-act="useRepo" data-path="${esc(r.path)}">${ICON.repo}<span class="grow"><div class="ellipsis">${esc(r.name)}</div><div class="sub ellipsis">${esc(r.sub)}</div></span></button>`)
+    ${options.length ? `<div class="section-title">${t("Recent")}</div>${options
+      .map((r) => `<button class="list-btn" data-act="useRepo" data-path="${esc(r.path)}">${ICON.repo}<span class="grow"><div class="ellipsis">${esc(r.name)}</div><div class="sub ellipsis">${r.sub}</div></span></button>`)
       .join("")}` : ""}`;
   }
 
   function noCli() {
     const inst = state.install;
     if (inst && inst.phase === "running") {
-      return `<div class="card thinking fade-in"><div class="orb"></div><div><div style="font-weight:600">${esc(inst.message)}</div><div class="muted small">This takes under a minute</div></div></div>`;
+      return `<div class="card thinking fade-in"><div class="orb"></div><div><div style="font-weight:600">${esc(inst.message)}</div><div class="muted small">${t("This takes under a minute")}</div></div></div>`;
     }
     return `<div class="card fade-in">
-      <h3>One-time setup</h3>
-      <p style="margin:0 0 12px">Grok-map reads your git history with a small command-line tool. Install it with one click (uses uv or pip):</p>
-      ${inst && inst.phase === "failed" ? `<div class="saved" style="margin:0 0 12px;color:var(--fg)"><span>${esc(inst.message)} <a data-act="showLog">Show details</a></span></div>` : ""}
-      <button class="btn primary block" data-act="installCli">Install for me</button>
-      <p class="note" style="margin-top:14px">Or run it yourself, then press <a data-act="refresh">Refresh</a>:</p>
-      <div class="code"><span>pip install grokmap</span><button class="icon-btn" data-act="copy" data-text="pip install grokmap" title="Copy">${ICON.copy}</button></div>
-      <p class="note">Installed somewhere else? Set the path in <a data-act="vscodeSettings">Grok-map settings</a>, or <a data-act="useUvx">run it with uvx</a>. Now using <span class="mono">${esc(state.command)}</span>.</p>
+      <h3>${t("One-time setup")}</h3>
+      <p style="margin:0 0 12px">${t("Grok-map reads your git history with a small command-line tool. Install it with one click (uses uv or pip):")}</p>
+      ${inst && inst.phase === "failed" ? `<div class="saved" style="margin:0 0 12px;color:var(--fg)"><span>${esc(inst.message)} <a data-act="showLog">${t("Show details")}</a></span></div>` : ""}
+      <button class="btn primary block" data-act="installCli">${t("Install for me")}</button>
+      <p class="note" style="margin-top:14px">${t("Or run it yourself, then press {refresh}:", { refresh: `<a data-act="refresh">${t("Refresh")}</a>` })}</p>
+      <div class="code"><span>pip install grokmap</span><button class="icon-btn" data-act="copy" data-text="pip install grokmap" title="${t("Copy")}">${ICON.copy}</button></div>
+      <p class="note">${t("Installed somewhere else? Set the path in {settings}, or {uvx}. Now using {command}.", {
+        settings: `<a data-act="vscodeSettings">${t("Grok-map settings")}</a>`,
+        uvx: `<a data-act="useUvx">${t("run it with uvx")}</a>`,
+        command: `<span class="mono">${esc(state.command)}</span>`,
+      })}</p>
     </div>`;
   }
 
   function errorView() {
     return `<div class="card error fade-in">
-      <h3>Couldn't read this repository</h3>
-      <pre>${esc(state.error || "Unknown error")}</pre>
+      <h3>${t("Couldn't read this repository")}</h3>
+      <pre>${state.error ? esc(state.error) : t("Unknown error")}</pre>
       <div class="row" style="margin-top:12px">
-        <button class="btn primary" data-act="chooseRepo">Choose another</button>
-        <button class="btn" data-act="refresh">Try again</button>
+        <button class="btn primary" data-act="chooseRepo">${t("Choose another")}</button>
+        <button class="btn" data-act="refresh">${t("Try again")}</button>
       </div>
     </div>`;
   }
@@ -149,7 +202,7 @@
     return `<div class="card hero"><div class="skel" style="width:92px;height:92px;border-radius:50%"></div>
       <div class="grow"><div class="skel" style="height:10px;width:40%"></div><div class="skel" style="height:16px;width:85%;margin-top:9px"></div><div class="skel" style="height:16px;width:55%;margin-top:7px"></div></div></div>
       <div class="card"><div class="skel" style="height:8px"></div><div class="skel" style="height:12px;width:70%;margin-top:14px"></div><div class="skel" style="height:12px;width:60%;margin-top:8px"></div></div>
-      <p class="muted small" style="text-align:center">Reading the git history of ${esc(state.repo ? state.repo.name : "your repository")}…</p>`;
+      <p class="muted small" style="text-align:center">${state.repo ? t("Reading the git history of {repo}…", { repo: esc(state.repo.name) }) : t("Reading the git history…")}</p>`;
   }
 
   function dashboardView() {
@@ -157,29 +210,29 @@
     if (!d.ai) {
       return `<div class="card empty fade-in">
         <img class="logo" src="${esc(LOGO)}" alt="" style="width:48px;height:48px">
-        <h2>No AI-written code found yet</h2>
-        <p>Grok-map spots AI code by the trailers and authors coding agents leave in commits, such as <span class="mono">Co-Authored-By: Claude</span>. ${fmt(d.lines)} lines checked.</p>
-        <button class="btn" data-act="link" data-url="https://github.com/Aadithya-kl/grokmap#how-it-tells-ai-code-from-human-code">How detection works</button>
+        <h2>${t("No AI-written code found yet")}</h2>
+        <p>${t("Grok-map spots AI code by the trailers and authors coding agents leave in commits, such as {example}.", { example: `<span class="mono">Co-Authored-By: Claude</span>` })} ${tn(d.lines, "{n} line checked.", "{n} lines checked.")}</p>
+        <button class="btn" data-act="link" data-url="https://github.com/Aadithya-kl/grokmap#how-it-tells-ai-code-from-human-code">${t("How detection works")}</button>
       </div>${activeCard()}`;
     }
     const nobody = d.open;
     const hero = `<div class="card hero fade-in">
-      ${ring(d.understoodPct, 92, "understood", `${pct(d.understoodPct)} of AI-written code understood`)}
+      ${ring(d.understoodPct, 92, t("understood"), t("{pct} of AI-written code understood", { pct: pct(d.understoodPct) }))}
       <div class="hero-text">
-        <div class="kicker">Comprehension</div>
-        <div class="headline">${nobody ? `<b>${fmt(nobody)}</b> AI-written ${nobody === 1 ? "line" : "lines"} nobody fully understands` : "Every AI-written line is understood"}</div>
-        <div class="row" style="flex-wrap:wrap;gap:6px">${debtPill(d.debtPct)}<span class="muted small">${fmt(d.ai)} of ${fmt(d.lines)} lines by AI</span></div>
+        <div class="kicker">${t("Comprehension")}</div>
+        <div class="headline">${nobody ? tn(nobody, "{n} AI-written line nobody fully understands", "{n} AI-written lines nobody fully understands", { n: `<b>${fmt(nobody)}</b>` }) : t("Every AI-written line is understood")}</div>
+        <div class="row" style="flex-wrap:wrap;gap:6px">${debtPill(d.debtPct)}<span class="muted small">${tn(d.lines, "{ai} of {n} line by AI", "{ai} of {n} lines by AI", { ai: fmt(d.ai) })}</span></div>
       </div>
     </div>`;
     const breakdown = `<div class="card fade-in">
-      <h3>AI-written code<button class="toggle ${d.codeOnly ? "on" : ""}" role="switch" aria-checked="${!!d.codeOnly}" data-act="codeOnly" title="Leave out tests, docs, data and generated files"><span class="knob"></span>Code only</button></h3>
+      <h3>${t("AI-written code")}<button class="toggle ${d.codeOnly ? "on" : ""}" role="switch" aria-checked="${!!d.codeOnly}" data-act="codeOnly" title="${t("Leave out tests, docs, data and generated files")}"><span class="knob"></span>${t("Code only")}</button></h3>
       ${stateBar(d)}${legend(d)}
-      <div class="more">${pct(d.aiPct)} of ${d.codeOnly ? "the code" : "the repository"} was written by AI${
-        d.codeOnly && d.hiddenFiles ? ` · hiding ${plural(d.hiddenFiles, "test, doc or data file")}` : ""
+      <div class="more">${d.codeOnly ? t("{pct} of the code was written by AI", { pct: pct(d.aiPct) }) : t("{pct} of the repository was written by AI", { pct: pct(d.aiPct) })}${
+        d.codeOnly && d.hiddenFiles ? ` · ${tn(d.hiddenFiles, "hiding {n} test, doc or data file", "hiding {n} test, doc or data files")}` : ""
       }</div>
       <div class="cta">
-        <button class="btn primary block" data-act="quiz" data-path="" ${nobody ? "" : "disabled"}>${ICON.quiz} Quiz me on code nobody checked</button>
-        <div class="hint">About 2 minutes · 3 to 6 questions</div>
+        <button class="btn primary block" data-act="quiz" data-path="" ${nobody ? "" : "disabled"}>${ICON.quiz} ${t("Quiz me on code nobody checked")}</button>
+        <div class="hint">${t("About 2 minutes · 3 to 6 questions")}</div>
       </div>
     </div>`;
     const view = local.attn === "folders" ? "folders" : "files";
@@ -187,72 +240,73 @@
     const more = view === "folders" ? d.foldersMore : d.riskyMore;
     const rowHtml = (f) => {
       const folder = view === "folders";
-      const sub = folder ? `${f.dir ? esc(f.dir) + " · " : ""}${plural(f.files, "file")}` : esc(f.dir || "/");
+      const sub = folder ? `${f.dir ? esc(f.dir) + " · " : ""}${tn(f.files, "{n} file", "{n} files")}` : esc(f.dir || "/");
       return `<div class="file has-actions" tabindex="0" data-act="${folder ? "quiz" : "openFile"}" data-path="${esc(f.path)}" title="${esc(f.path)}${folder ? "/" : ""}">
-        <div class="grow"><div class="name ellipsis">${folder ? `${ICON.folder} ` : ""}${esc(f.name)}${folder ? "/" : ""}${f.critical ? ` <span class="ctag" title="Critical path">${ICON.flame}critical</span>` : ""}</div><div class="dir ellipsis">${sub}</div></div>
+        <div class="grow"><div class="name ellipsis">${folder ? `${ICON.folder} ` : ""}${esc(f.name)}${folder ? "/" : ""}${f.critical ? ` <span class="ctag" title="${t("Critical path")}">${ICON.flame}${t("critical")}</span>` : ""}</div><div class="dir ellipsis">${sub}</div></div>
         <div class="count"><b>${fmt(f.open)}</b> / ${fmt(f.ai)}</div>
         <div class="actions">
-          <button class="btn sm" data-act="quiz" data-path="${esc(f.path)}" title="Quiz me on ${folder ? "this folder" : "this file"}">${ICON.quiz} Quiz</button>
-          <button class="btn sm ghost" data-act="review" data-path="${esc(f.path)}" title="I reviewed it (counts as half understood)" aria-label="Mark as reviewed">${ICON.eye}</button>
-          ${f.critical ? "" : `<button class="btn sm ghost" data-act="critical" data-path="${esc(f.path)}" title="Mark as a critical path: listed first, quizzed first" aria-label="Mark critical">${ICON.flame}</button>`}
-          <button class="btn sm ghost" data-act="ignore" data-path="${esc(f.path)}" data-folder="${folder ? "1" : ""}" title="Ignore: leave it out of Grok-map" aria-label="Ignore">${ICON.eyeOff}</button>
+          <button class="btn sm" data-act="quiz" data-path="${esc(f.path)}" title="${folder ? t("Quiz me on this folder") : t("Quiz me on this file")}">${ICON.quiz} ${t("Quiz")}</button>
+          <button class="btn sm ghost" data-act="review" data-path="${esc(f.path)}" title="${t("I reviewed it (counts as half understood)")}" aria-label="${t("Mark as reviewed")}">${ICON.eye}</button>
+          ${f.critical ? "" : `<button class="btn sm ghost" data-act="critical" data-path="${esc(f.path)}" title="${t("Mark as a critical path: listed first, quizzed first")}" aria-label="${t("Mark critical")}">${ICON.flame}</button>`}
+          <button class="btn sm ghost" data-act="ignore" data-path="${esc(f.path)}" data-folder="${folder ? "1" : ""}" title="${t("Ignore: leave it out of Grok-map")}" aria-label="${t("Ignore")}">${ICON.eyeOff}</button>
         </div>
         ${stateBar(f, true)}
       </div>`;
     };
     const risky = d.risky.length
-      ? `<div class="card fade-in"><h3>Needs attention
-          <span class="tabs" role="tablist"><button role="tab" aria-selected="${view === "files"}" class="${view === "files" ? "on" : ""}" data-act="attn" data-view="files">Files</button><button role="tab" aria-selected="${view === "folders"}" class="${view === "folders" ? "on" : ""}" data-act="attn" data-view="folders">Folders</button></span></h3>
+      ? `<div class="card fade-in"><h3>${t("Needs attention")}
+          <span class="tabs" role="tablist"><button role="tab" aria-selected="${view === "files"}" class="${view === "files" ? "on" : ""}" data-act="attn" data-view="files">${t("Files")}</button><button role="tab" aria-selected="${view === "folders"}" class="${view === "folders" ? "on" : ""}" data-act="attn" data-view="folders">${t("Folders")}</button></span></h3>
         <div class="files">${rows.map(rowHtml).join("")}</div>
-        ${more ? `<div class="more">and ${plural(more, view === "folders" ? "more folder" : "more file")}</div>` : ""}
-        <div class="more">Hover a row: ${ICON.quiz} quiz · ${ICON.eye} reviewed · ${ICON.flame} critical · ${ICON.eyeOff} ignore</div></div>`
+        ${more ? `<div class="more">${view === "folders" ? tn(more, "and {n} more folder", "and {n} more folders") : tn(more, "and {n} more file", "and {n} more files")}</div>` : ""}
+        <div class="more">${t("Hover a row: {quiz} quiz · {eye} reviewed · {flame} critical · {eyeOff} ignore", { quiz: ICON.quiz, eye: ICON.eye, flame: ICON.flame, eyeOff: ICON.eyeOff })}</div></div>`
       : "";
-    const people = `<div class="card fade-in"><h3>Who understands it</h3>${
+    const people = `<div class="card fade-in"><h3>${t("Who understands it")}</h3>${
       d.people.length
         ? `<div class="people">${d.people
             .slice(0, 6)
-            .map((p) => `<div class="person">${avatar(p.name)}<span class="ellipsis">${esc(p.name)}</span><span class="n">${fmt(p.lines)} lines</span></div>`)
+            .map((p) => `<div class="person">${avatar(p.name)}<span class="ellipsis">${esc(p.name)}</span><span class="n">${tn(p.lines, "{n} line", "{n} lines")}</span></div>`)
             .join("")}</div>`
-        : `<p class="muted small" style="margin:0">Nobody yet. Take the first quiz and you'll show up here.</p>`
+        : `<p class="muted small" style="margin:0">${t("Nobody yet. Take the first quiz and you'll show up here.")}</p>`
     }</div>`;
     const tools = d.tools.length
-      ? `<div class="card fade-in"><h3>Written by</h3><div class="chips">${d.tools.map((t) => `<span class="chip">${esc(t.name)}<span class="n">${fmt(t.lines)}</span></span>`).join("")}</div></div>`
+      ? `<div class="card fade-in"><h3>${t("Written by")}</h3><div class="chips">${d.tools.map((x) => `<span class="chip">${x.name === "Other AI" ? t("Other AI") : esc(x.name)}<span class="n">${fmt(x.lines)}</span></span>`).join("")}</div></div>`
       : "";
     return `${updateBanner()}${hero}${branchCard()}<div class="grid"><div>${criticalCard()}${breakdown}${progressCard()}${activeCard()}${trendCard()}</div><div>${risky}${people}${tools}</div></div>`;
   }
 
   function trendCard() {
-    const t = state.trend;
-    if (!t) return "";
-    const max = Math.max(1, ...t.periods.map((p) => p.ai + p.human));
-    const unit = t.by === "month" ? "month" : "week";
-    const cols = t.periods
+    const tr = state.trend;
+    if (!tr) return "";
+    const monthly = tr.by === "month";
+    const lab = (p) => (monthly ? month(p.start) : day(p.start));
+    const max = Math.max(1, ...tr.periods.map((p) => p.ai + p.human));
+    const cols = tr.periods
       .map((p) => {
         const total = p.ai + p.human;
-        const tip = `${t.by === "month" ? "" : "Week of "}${p.label}: ${fmt(p.ai)} lines by AI, ${fmt(p.human)} by people${total ? ` (${Math.round((100 * p.ai) / total)}% AI)` : ""}`;
-        return `<div class="tcol" data-tip="${esc(tip)}" tabindex="0" aria-label="${esc(tip)}">
+        const tip = `${monthly ? t("{period}: {ai} by AI, {human} by people", { period: esc(lab(p)), ai: tn(p.ai, "{n} line", "{n} lines"), human: fmt(p.human) }) : t("Week of {period}: {ai} by AI, {human} by people", { period: esc(lab(p)), ai: tn(p.ai, "{n} line", "{n} lines"), human: fmt(p.human) })}${total ? ` (${t("{pct} AI", { pct: pct((100 * p.ai) / total) })})` : ""}`;
+        return `<div class="tcol" data-tip="${tip}" tabindex="0" aria-label="${tip}">
           <div class="tstack" style="height:${((100 * total) / max).toFixed(1)}%">
             ${p.human ? `<i class="t-people" style="flex:${p.human}"></i>` : ""}${p.ai ? `<i class="t-ai" style="flex:${p.ai}"></i>` : ""}
           </div></div>`;
       })
       .join("");
-    const first = t.periods[0].label;
-    const last = t.periods.length > 1 ? t.periods[t.periods.length - 1].label : "";
-    const few = t.periods.length < 6 ? " few" : "";
+    const first = lab(tr.periods[0]);
+    const last = tr.periods.length > 1 ? lab(tr.periods[tr.periods.length - 1]) : "";
+    const few = tr.periods.length < 6 ? " few" : "";
     return `<div class="card fade-in">
-      <h3>New code by ${unit}<span class="aside">${pct(t.aiPct)} by AI</span></h3>
-      <div class="tchart${few}" role="img" aria-label="Lines added per ${unit}: ${fmt(t.ai)} by AI and ${fmt(t.human)} by people over the last ${t.periods.length} ${unit}s">${cols}</div>
+      <h3>${monthly ? t("New code by month") : t("New code by week")}<span class="aside">${t("{pct} by AI", { pct: pct(tr.aiPct) })}</span></h3>
+      <div class="tchart${few}" role="img" aria-label="${monthly ? tn(tr.periods.length, "Lines added in the last month: {ai} by AI, {human} by people", "Lines added in the last {n} months: {ai} by AI, {human} by people", { ai: fmt(tr.ai), human: fmt(tr.human) }) : tn(tr.periods.length, "Lines added in the last week: {ai} by AI, {human} by people", "Lines added in the last {n} weeks: {ai} by AI, {human} by people", { ai: fmt(tr.ai), human: fmt(tr.human) })}">${cols}</div>
       <div class="taxis${few}">${
         few
-          ? `<span>${t.periods.length === 1 ? `${unit === "week" ? "Week of " : ""}${esc(first)}` : `${esc(first)} to ${esc(last)}`}</span>`
+          ? `<span>${tr.periods.length === 1 ? (monthly ? esc(first) : t("Week of {period}", { period: esc(first) })) : t("{from} to {to}", { from: esc(first), to: esc(last) })}</span>`
           : `<span>${esc(first)}</span><span>${esc(last)}</span>`
       }</div>
       <div class="legend" style="grid-template-columns:1fr 1fr">
-        <div><span class="sw t-ai"></span><span>AI</span><span class="n">${fmt(t.ai)}</span></div>
-        <div><span class="sw t-people"></span><span>People</span><span class="n">${fmt(t.human)}</span></div>
+        <div><span class="sw t-ai"></span><span>${t("AI")}</span><span class="n">${fmt(tr.ai)}</span></div>
+        <div><span class="sw t-people"></span><span>${t("People")}</span><span class="n">${fmt(tr.human)}</span></div>
       </div>
-      <table class="sr-only"><caption>Lines added per ${unit}</caption><tr><th>${unit}</th><th>AI</th><th>People</th></tr>${t.periods
-        .map((p) => `<tr><td>${esc(p.label)}</td><td>${p.ai}</td><td>${p.human}</td></tr>`)
+      <table class="sr-only"><caption>${monthly ? t("Lines added per month") : t("Lines added per week")}</caption><tr><th>${monthly ? t("Month") : t("Week")}</th><th>${t("AI")}</th><th>${t("People")}</th></tr>${tr.periods
+        .map((p) => `<tr><td>${esc(lab(p))}</td><td>${fmt(p.ai)}</td><td>${fmt(p.human)}</td></tr>`)
         .join("")}</table>
     </div>`;
   }
@@ -262,17 +316,17 @@
     if (!o) return "";
     const inst = state.install;
     if (inst && inst.phase === "running") {
-      return `<div class="card thinking fade-in"><div class="orb"></div><div><div style="font-weight:600">${esc(inst.message)}</div><div class="muted small">Updating the Grok-map tool</div></div></div>`;
+      return `<div class="card thinking fade-in"><div class="orb"></div><div><div style="font-weight:600">${esc(inst.message)}</div><div class="muted small">${t("Updating the Grok-map tool")}</div></div></div>`;
     }
     return `<div class="card update fade-in">
       <div class="row" style="align-items:flex-start">
-        <div class="grow"><div style="font-weight:600">Update the Grok-map tool</div>
-        <div class="muted small">You have ${esc(o.have)}; this extension needs ${esc(o.need)} or newer for progress, critical paths and settings.</div></div>
+        <div class="grow"><div style="font-weight:600">${t("Update the Grok-map tool")}</div>
+        <div class="muted small">${t("You have {have}; this extension needs {need} or newer for progress, critical paths and settings.", { have: esc(o.have), need: esc(o.need) })}</div></div>
       </div>
-      ${inst && inst.phase === "failed" ? `<div class="more" style="color:var(--fg)">${esc(inst.message)} <a data-act="showLog">Show details</a></div>` : ""}
+      ${inst && inst.phase === "failed" ? `<div class="more" style="color:var(--fg)">${esc(inst.message)} <a data-act="showLog">${t("Show details")}</a></div>` : ""}
       <div class="row" style="margin-top:10px">
-        <button class="btn primary grow" data-act="installCli">Update now</button>
-        <button class="btn" data-act="copy" data-text="pip install -U grokmap grokmap-mcp" title="Copy the command">${ICON.copy} Copy command</button>
+        <button class="btn primary grow" data-act="installCli">${t("Update now")}</button>
+        <button class="btn" data-act="copy" data-text="pip install -U grokmap grokmap-mcp" title="${t("Copy the command")}">${ICON.copy} ${t("Copy command")}</button>
       </div>
     </div>`;
   }
@@ -291,18 +345,19 @@
     const cols = pts
       .map((x, i) => {
         const [cx] = xy(i, x.pct);
-        const tip = `Week of ${x.label}: ${pct(x.pct)} of today's AI code understood (whole repository) · ${fmt(x.checked)} lines checked that week${x.me ? `, ${fmt(x.me)} by you` : ""}`;
-        return `<div class="pcol" style="left:${((100 * (cx - (W - 2 * PADX) / pts.length / 2)) / W).toFixed(2)}%;width:${(100 / pts.length).toFixed(2)}%" data-tip="${esc(tip)}" tabindex="0" aria-label="${esc(tip)}"></div>`;
+        const tip = `${t("Week of {period}: {pct} of today's AI code understood (whole repository)", { period: esc(day(x.start)), pct: pct(x.pct) })} · ${tn(x.checked, "{n} line checked that week", "{n} lines checked that week")}${x.me ? `, ${t("{n} by you", { n: fmt(x.me) })}` : ""}`;
+        return `<div class="pcol" style="left:${((100 * (cx - (W - 2 * PADX) / pts.length / 2)) / W).toFixed(2)}%;width:${(100 / pts.length).toFixed(2)}%" data-tip="${tip}" tabindex="0" aria-label="${tip}"></div>`;
       })
       .join("");
-    const change = p.change > 0 ? `<span class="up">▲ ${p.change} pts</span>` : p.change < 0 ? `<span class="down">▼ ${Math.abs(p.change)} pts</span>` : `<span class="muted">no change</span>`;
+    const pts1 = NUM.format(Math.abs(p.change));
+    const change = p.change > 0 ? `<span class="up">▲ ${t("{n} pts", { n: pts1 })}</span>` : p.change < 0 ? `<span class="down">▼ ${t("{n} pts", { n: pts1 })}</span>` : `<span class="muted">${t("no change")}</span>`;
     return `<div class="card fade-in">
-      <h3>Your progress${p.streak > 1 ? `<span class="aside">🔥 ${p.streak} weeks in a row</span>` : ""}</h3>
+      <h3>${t("Your progress")}${p.streak > 1 ? `<span class="aside">🔥 ${tn(p.streak, "{n} week in a row", "{n} weeks in a row")}</span>` : ""}</h3>
       <div class="pstats">
-        <div><b>${fmt(p.me)}</b><span>lines you checked this week${p.meLastWeek ? ` · ${fmt(p.meLastWeek)} last week` : ""}</span></div>
-        <div><b>${fmt(p.team)}</b><span>by the team${p.teamPeople ? ` · ${plural(p.teamPeople, "person")}` : ""}</span></div>
+        <div><b>${fmt(p.me)}</b><span>${t("lines you checked this week")}${p.meLastWeek ? ` · ${t("{n} last week", { n: fmt(p.meLastWeek) })}` : ""}</span></div>
+        <div><b>${fmt(p.team)}</b><span>${t("by the team")}${p.teamPeople ? ` · ${tn(p.teamPeople, "{n} person", "{n} people")}` : ""}</span></div>
       </div>
-      <div class="pchart" role="img" aria-label="Share of today's AI-written code (whole repository) understood at the end of each of the last ${pts.length} weeks: from ${pct(pts[0].pct)} to ${pct(p.nowPct)}">
+      <div class="pchart" role="img" aria-label="${tn(pts.length, "Share of today's AI-written code (whole repository) understood at the end of the last week: from {from} to {to}", "Share of today's AI-written code (whole repository) understood at the end of each of the last {n} weeks: from {from} to {to}", { from: pct(pts[0].pct), to: pct(p.nowPct) })}">
         <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
           <line class="grid" x1="0" x2="${W}" y1="${H - PADY}" y2="${H - PADY}"/>
           <polygon class="parea" points="${area}"/>
@@ -311,11 +366,11 @@
         <span class="pdot" style="left:${((100 * lx) / W).toFixed(2)}%;top:${((100 * ly) / H).toFixed(2)}%"></span>
         ${cols}
       </div>
-      <div class="taxis"><span>${esc(pts[0].label)}</span><span>${change} since ${esc(pts[0].label)}</span></div>
-      <table class="sr-only"><caption>Understood share by week</caption><tr><th>Week</th><th>Understood</th><th>Lines checked</th></tr>${pts
-        .map((x) => `<tr><td>${esc(x.label)}</td><td>${x.pct}%</td><td>${x.checked}</td></tr>`)
+      <div class="taxis"><span>${esc(day(pts[0].start))}</span><span>${t("{change} since {date}", { change, date: esc(day(pts[0].start)) })}</span></div>
+      <table class="sr-only"><caption>${t("Understood share by week")}</caption><tr><th>${t("Week")}</th><th>${t("Understood")}</th><th>${t("Lines checked")}</th></tr>${pts
+        .map((x) => `<tr><td>${esc(day(x.start))}</td><td>${pct(x.pct)}</td><td>${fmt(x.checked)}</td></tr>`)
         .join("")}</table>
-      ${!p.me && !p.team ? `<div class="more">Nobody has checked any code this week yet. A quick quiz takes about two minutes.</div>` : ""}
+      ${!p.me && !p.team ? `<div class="more">${t("Nobody has checked any code this week yet. A quick quiz takes about two minutes.")}</div>` : ""}
     </div>`;
   }
 
@@ -323,10 +378,10 @@
     const c = state.dash && state.dash.critical;
     if (!c) return "";
     return `<div class="card critical fade-in">
-      <h3>${ICON.flame} Critical paths<span class="aside">${plural(c.files, "file")}</span></h3>
-      <div class="headline-sm">${c.ai ? (c.open ? `<b>${fmt(c.open)}</b> of ${plural(c.ai, "AI-written line")} not fully understood` : `All ${plural(c.ai, "AI-written line")} understood`) : "No AI-written code on the critical paths"}</div>
-      ${c.ai ? `<div style="margin-top:9px">${stateBar(c)}</div><div class="more">${pct(c.understoodPct)} understood</div>` : ""}
-      ${c.open ? `<button class="btn primary block" style="margin-top:11px" data-act="quiz" data-path="critical:">${ICON.quiz} Quiz me on critical code first</button>` : ""}
+      <h3>${ICON.flame} ${t("Critical paths")}<span class="aside">${tn(c.files, "{n} file", "{n} files")}</span></h3>
+      <div class="headline-sm">${c.ai ? (c.open ? tn(c.ai, "{open} of {n} AI-written line not fully understood", "{open} of {n} AI-written lines not fully understood", { open: `<b>${fmt(c.open)}</b>` }) : tn(c.ai, "The {n} AI-written line is understood", "All {n} AI-written lines understood")) : t("No AI-written code on the critical paths")}</div>
+      ${c.ai ? `<div style="margin-top:9px">${stateBar(c)}</div><div class="more">${t("{pct} understood", { pct: pct(c.understoodPct) })}</div>` : ""}
+      ${c.open ? `<button class="btn primary block" style="margin-top:11px" data-act="quiz" data-path="critical:">${ICON.quiz} ${t("Quiz me on critical code first")}</button>` : ""}
     </div>`;
   }
 
@@ -335,10 +390,10 @@
     if (!b) return "";
     const onDefault = b.base === `origin/${b.name}`;
     return `<div class="card branch fade-in">
-      <h3>${ICON.branch} ${onDefault ? "Not pushed yet" : "This branch"}<span class="aside mono">${esc(b.name)} vs ${esc(b.base)}</span></h3>
-      <div class="headline-sm">${b.open ? `<b>${fmt(b.open)}</b> of ${plural(b.ai, "AI-written line")} you haven't checked` : `All ${plural(b.ai, "AI-written line")} checked`}</div>
-      <div class="more" style="margin-top:2px">${plural(b.commits, "commit")} · ${b.files.map((f) => esc(f.name)).slice(0, 3).join(", ")}${b.files.length > 3 ? "…" : ""}</div>
-      ${b.open ? `<button class="btn primary block" style="margin-top:11px" data-act="quiz" data-path="diff:${esc(b.base)}">${ICON.quiz} Quiz me before I push</button>` : ""}
+      <h3>${ICON.branch} ${onDefault ? t("Not pushed yet") : t("This branch")}<span class="aside mono">${t("{branch} vs {base}", { branch: esc(b.name), base: esc(b.base) })}</span></h3>
+      <div class="headline-sm">${b.open ? tn(b.ai, "{open} of {n} AI-written line you haven't checked", "{open} of {n} AI-written lines you haven't checked", { open: `<b>${fmt(b.open)}</b>` }) : tn(b.ai, "The {n} AI-written line is checked", "All {n} AI-written lines checked")}</div>
+      <div class="more" style="margin-top:2px">${tn(b.commits, "{n} commit", "{n} commits")} · ${b.files.map((f) => esc(f.name)).slice(0, 3).join(", ")}${b.files.length > 3 ? "…" : ""}</div>
+      ${b.open ? `<button class="btn primary block" style="margin-top:11px" data-act="quiz" data-path="diff:${esc(b.base)}">${ICON.quiz} ${t("Quiz me before I push")}</button>` : ""}
     </div>`;
   }
 
@@ -347,16 +402,16 @@
     if (!a) return "";
     const s = a.summary;
     if (!a.tracked || !s) {
-      return `<div class="card active-file fade-in"><h3>This file</h3><div class="title ellipsis">${esc(a.name)}</div><div class="meta">${esc(a.note || "Not tracked by git yet.")}</div></div>`;
+      return `<div class="card active-file fade-in"><h3>${t("This file")}</h3><div class="title ellipsis">${esc(a.name)}</div><div class="meta">${a.note ? esc(a.note) : t("Not tracked by git yet.")}</div></div>`;
     }
     const open = (s.unread || 0) + (s.skimmed || 0) + (s.fading || 0);
     const people = Object.keys(s.people || {});
     return `<div class="card active-file fade-in">
-      <h3>This file${a.critical ? '<span class="aside" style="color:var(--unread)">critical path</span>' : ""}</h3>
+      <h3>${t("This file")}${a.critical ? `<span class="aside" style="color:var(--unread)">${t("critical path")}</span>` : ""}</h3>
       <div class="title ellipsis" title="${esc(a.path)}">${esc(a.name)}</div>
-      <div class="meta">${s.ai ? `${fmt(s.ai)} of ${fmt(s.lines)} lines by AI · debt ${pct(s.debt_pct)}${people.length ? ` · understood by ${esc(people.slice(0, 2).join(", "))}${people.length > 2 ? ` +${people.length - 2}` : ""}` : ""}` : `${fmt(s.lines)} lines, all written by people`}</div>
+      <div class="meta">${s.ai ? `${tn(s.lines, "{ai} of {n} line by AI", "{ai} of {n} lines by AI", { ai: fmt(s.ai) })} · ${t("debt {pct}", { pct: pct(s.debt_pct) })}${people.length ? ` · ${t("understood by {people}", { people: esc(people.slice(0, 2).join(", ")) + (people.length > 2 ? ` +${people.length - 2}` : "") })}` : ""}` : tn(s.lines, "{n} line, written by a person", "{n} lines, all written by people")}</div>
       ${s.ai ? stateBar(s) : ""}
-      ${s.ai ? `<div class="row" style="margin-top:11px"><button class="btn ${open ? "primary" : ""} grow" data-act="quiz" data-path="${esc(a.path)}">${ICON.quiz} ${open ? "Quiz me on this file" : "Quiz me again"}</button></div>` : ""}
+      ${s.ai ? `<div class="row" style="margin-top:11px"><button class="btn ${open ? "primary" : ""} grow" data-act="quiz" data-path="${esc(a.path)}">${ICON.quiz} ${open ? t("Quiz me on this file") : t("Quiz me again")}</button></div>` : ""}
     </div>`;
   }
 
@@ -365,43 +420,48 @@
   function settingsView() {
     const st = state.settings;
     const repo = state.repo;
-    const opt = (v, cur, label) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(label)}</option>`;
+    // labels are already HTML-safe (from t(), tn(), pct() or esc())
+    const opt = (v, cur, text) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${text}</option>`;
     const list = (items, act, attr, empty) =>
       items && items.length
-        ? `<div class="chips">${items.map((g) => `<span class="chip mono">${esc(g)}<button class="x" data-act="${act}" data-${attr}="${esc(g)}" title="Remove" aria-label="Remove ${esc(g)}">×</button></span>`).join("")}</div>`
+        ? `<div class="chips">${items.map((g) => `<span class="chip mono">${esc(g)}<button class="x" data-act="${act}" data-${attr}="${esc(g)}" title="${t("Remove")}" aria-label="${t("Remove {item}", { item: esc(g) })}">×</button></span>`).join("")}</div>`
         : `<div class="more" style="margin-top:0">${empty}</div>`;
     const repoPart = !repo
-      ? `<p class="muted small" style="margin:0">Pick a repository to change its settings.</p>`
+      ? `<p class="muted small" style="margin:0">${t("Pick a repository to change its settings.")}</p>`
       : st.loading
         ? `<div class="skel" style="height:90px"></div>`
         : st.outdated
-          ? `<p class="muted small" style="margin:0 0 10px">These settings need a newer Grok-map tool.</p>${updateBanner() || `<button class="btn primary" data-act="installCli">Update the Grok-map tool</button>`}`
+          ? `<p class="muted small" style="margin:0 0 10px">${t("These settings need a newer Grok-map tool.")}</p>${updateBanner() || `<button class="btn primary" data-act="installCli">${t("Update the Grok-map tool")}</button>`}`
           : st.error
             ? `<pre class="muted small">${esc(st.error)}</pre>`
-          : `<div class="srow"><div><b>Pass score</b><span>A quiz score at least this high counts as understood.</span></div>
-              <select data-setting="pass_score">${[0.5, 0.6, 0.7, 0.8, 0.9].map((v) => opt(v, st.passScore, `${Math.round(v * 100)}%`)).join("")}${[0.5, 0.6, 0.7, 0.8, 0.9].includes(st.passScore) ? "" : opt(st.passScore, st.passScore, `${Math.round(st.passScore * 100)}%`)}</select></div>
-            <div class="srow"><div><b>Understanding fades after</b><span>Then the code turns yellow until someone quizzes again.</span></div>
-              <select data-setting="decay_days">${[30, 90, 180, 365].map((v) => opt(v, st.decayDays, `${v} days`)).join("")}${[30, 90, 180, 365].includes(st.decayDays) ? "" : opt(st.decayDays, st.decayDays, `${st.decayDays} days`)}</select></div>
-            <div class="sblock"><b>${ICON.flame} Critical paths</b><span>Listed first, with their own quiz. Add one from a row in Needs attention.</span>${list(st.critical, "uncritical", "glob", "None yet.")}</div>
-            <div class="sblock"><b>${ICON.eyeOff} Ignored</b><span>Left out of Grok-map everywhere.</span>${list(st.exclude, "unignore", "glob", "Nothing ignored.")}</div>
-            <div class="more">Saved in <span class="mono">${esc(st.source || ".grokmap.toml")}</span>. Commit it so your team uses the same settings.</div>`;
+          : `<div class="srow"><div><b>${t("Pass score")}</b><span>${t("A quiz score at least this high counts as understood.")}</span></div>
+              <select data-setting="pass_score">${[0.5, 0.6, 0.7, 0.8, 0.9].map((v) => opt(v, st.passScore, pct(v * 100))).join("")}${[0.5, 0.6, 0.7, 0.8, 0.9].includes(st.passScore) ? "" : opt(st.passScore, st.passScore, pct(st.passScore * 100))}</select></div>
+            <div class="srow"><div><b>${t("Understanding fades after")}</b><span>${t("Then the code turns yellow until someone quizzes again.")}</span></div>
+              <select data-setting="decay_days">${[30, 90, 180, 365].map((v) => opt(v, st.decayDays, tn(v, "{n} day", "{n} days"))).join("")}${[30, 90, 180, 365].includes(st.decayDays) ? "" : opt(st.decayDays, st.decayDays, tn(st.decayDays, "{n} day", "{n} days"))}</select></div>
+            <div class="sblock"><b>${ICON.flame} ${t("Critical paths")}</b><span>${t("Listed first, with their own quiz. Add one from a row in Needs attention.")}</span>${list(st.critical, "uncritical", "glob", t("None yet."))}</div>
+            <div class="sblock"><b>${ICON.eyeOff} ${t("Ignored")}</b><span>${t("Left out of Grok-map everywhere.")}</span>${list(st.exclude, "unignore", "glob", t("Nothing ignored."))}</div>
+            <div class="more">${t("Saved in {file}. Commit it so your team uses the same settings.", { file: `<span class="mono">${esc(st.source || ".grokmap.toml")}</span>` })}</div>`;
     return `<div class="quiz-head">
-        <button class="icon-btn" data-act="closeSettings" title="Back" aria-label="Back">${ICON.back}</button>
-        <div class="grow"><div class="t">Settings</div><div class="s">${repo ? esc(repo.name) : "&nbsp;"}</div></div>
+        <button class="icon-btn" data-act="closeSettings" title="${t("Back")}" aria-label="${t("Back")}">${ICON.back}</button>
+        <div class="grow"><div class="t">${t("Settings")}</div><div class="s">${repo ? esc(repo.name) : "&nbsp;"}</div></div>
       </div>
-      <div class="card fade-in"><h3>This repository<span class="aside">shared with your team</span></h3>${repoPart}</div>
-      <div class="card fade-in"><h3>Just you<span class="aside">this computer</span></h3>
-        <div class="srow"><div><b>Quiz length</b><span>What the start screen picks first.</span></div>
-          <select data-setting="depth">${opt("quick", st.depth, "Quick · 3 questions")}${opt("thorough", st.depth, "Thorough · 4 to 6")}</select></div>
-        <div class="srow"><div><b>Code only</b><span>Leave tests, docs and data out of the numbers.</span></div>
+      <div class="card fade-in"><h3>${t("This repository")}<span class="aside">${t("shared with your team")}</span></h3>${repoPart}</div>
+      <div class="card fade-in"><h3>${t("Just you")}<span class="aside">${t("this computer")}</span></h3>
+        <div class="srow"><div><b>${t("Language")}</b><span>${t("For this panel, the quizzes and the gutter.")}</span></div>
+          <select data-setting="language">${(st.languages || [])
+            .map((l) => opt(l.id, st.language, l.id === "auto" ? t("Same as VS Code ({name})", { name: esc(l.name) }) : esc(l.name)))
+            .join("")}</select></div>
+        <div class="srow"><div><b>${t("Quiz length")}</b><span>${t("What the start screen picks first.")}</span></div>
+          <select data-setting="depth">${opt("quick", st.depth, t("Quick · 3 questions"))}${opt("thorough", st.depth, t("Thorough · 4 to 6"))}</select></div>
+        <div class="srow"><div><b>${t("Code only")}</b><span>${t("Leave tests, docs and data out of the numbers.")}</span></div>
           <button class="toggle ${st.codeOnly ? "on" : ""}" role="switch" aria-checked="${!!st.codeOnly}" data-act="setToggle" data-key="codeOnly" data-on="${st.codeOnly ? "" : "1"}"><span class="knob"></span></button></div>
-        <div class="srow"><div><b>Gutter colours</b><span>Colour AI-written lines in the editor margin.</span></div>
+        <div class="srow"><div><b>${t("Gutter colours")}</b><span>${t("Colour AI-written lines in the editor margin.")}</span></div>
           <button class="toggle ${st.gutter ? "on" : ""}" role="switch" aria-checked="${!!st.gutter}" data-act="setToggle" data-key="gutter" data-on="${st.gutter ? "" : "1"}"><span class="knob"></span></button></div>
-        <div class="srow"><div><b>AI model for quizzes</b><span>${st.models.length ? "From the models VS Code has." : "No model in VS Code: quizzes go to your assistant."}</span></div>
-          ${st.models.length ? `<select data-setting="model">${st.models.map((m) => opt(m.id, st.model, m.name)).join("")}</select>` : ""}</div>
-        <div class="srow"><div><b>Command</b><span class="mono">${esc(st.command)}</span></div><button class="btn sm" data-act="vscodeSettings">Change</button></div>
+        <div class="srow"><div><b>${t("AI model for quizzes")}</b><span>${st.models.length ? t("From the models VS Code has.") : t("No model in VS Code: quizzes go to your assistant.")}</span></div>
+          ${st.models.length ? `<select data-setting="model">${st.models.map((m) => opt(m.id, st.model, esc(m.name))).join("")}</select>` : ""}</div>
+        <div class="srow"><div><b>${t("Command")}</b><span class="mono">${esc(st.command)}</span></div><button class="btn sm" data-act="vscodeSettings">${t("Change")}</button></div>
       </div>
-      <p class="note" style="text-align:center"><a data-act="link" data-url="https://github.com/Aadithya-kl/grokmap#readme">Documentation</a> · <a data-act="link" data-url="https://github.com/Aadithya-kl/grokmap/issues/new">Report a problem</a></p>`;
+      <p class="note" style="text-align:center"><a data-act="link" data-url="https://github.com/Aadithya-kl/grokmap#readme">${t("Documentation")}</a> · <a data-act="link" data-url="https://github.com/Aadithya-kl/grokmap/issues/new">${t("Report a problem")}</a> · <a data-act="link" data-url="https://github.com/Aadithya-kl/grokmap/blob/main/CONTRIBUTING.md#translations">${t("Improve this translation")}</a></p>`;
   }
 
   // ------------------------------------------------------------ quiz screens
@@ -409,27 +469,27 @@
   function quizView() {
     const q = state.quiz;
     const head = `<div class="quiz-head">
-      <button class="icon-btn" data-act="closeQuiz" title="Back to the overview" aria-label="Back">${ICON.back}</button>
-      <div class="grow"><div class="t ellipsis">Quiz · ${esc(q.title)}</div><div class="s">${q.lines ? `${plural(q.lines, "line")}${q.span ? ` · ${esc(q.span)}` : ""}` : "&nbsp;"}</div></div>
+      <button class="icon-btn" data-act="closeQuiz" title="${t("Back to the overview")}" aria-label="${t("Back")}">${ICON.back}</button>
+      <div class="grow"><div class="t ellipsis">${t("Quiz · {title}", { title: esc(q.title) })}</div><div class="s">${q.lines ? `${tn(q.lines, "{n} line", "{n} lines")}${q.span ? ` · ${esc(q.span)}` : ""}` : "&nbsp;"}</div></div>
     </div>`;
     let body = "";
     if (q.phase === "loading" || q.phase === "grading") {
-      body = `<div class="card thinking fade-in"><div class="orb"></div><div><div style="font-weight:600">${esc(q.message || "Working…")}</div><div class="muted small">${q.model ? `Using ${esc(q.model)}` : "This takes a few seconds"}</div></div></div>
+      body = `<div class="card thinking fade-in"><div class="orb"></div><div><div style="font-weight:600">${q.message ? esc(q.message) : t("Working…")}</div><div class="muted small">${q.model ? t("Using {model}", { model: esc(q.model) }) : t("This takes a few seconds")}</div></div></div>
         ${q.phase === "loading" ? `<div class="card"><div class="skel" style="height:10px;width:30%"></div><div class="skel" style="height:15px;margin-top:12px"></div><div class="skel" style="height:15px;width:70%;margin-top:7px"></div><div class="skel" style="height:90px;margin-top:14px"></div></div>` : ""}`;
     } else if (q.phase === "start") {
       body = startView(q);
     } else if (q.phase === "explain") {
       body = explainView(q);
     } else if (q.phase === "nothing") {
-      body = `<div class="card result fade-in">${ring(100, 96, "covered", "All of it understood")}
-        <h2>Nothing left to quiz</h2><p>You've already shown you understand every AI-written line here.</p>
-        <button class="btn" style="margin-top:14px" data-act="closeQuiz">Back to overview</button></div>`;
+      body = `<div class="card result fade-in">${ring(100, 96, t("covered"), t("All of it understood"))}
+        <h2>${t("Nothing left to quiz")}</h2><p>${t("You've already shown you understand every AI-written line here.")}</p>
+        <button class="btn" style="margin-top:14px" data-act="closeQuiz">${t("Back to overview")}</button></div>`;
     } else if (q.phase === "choose") {
       body = chooseAssistant(q);
     } else if (q.phase === "error") {
-      body = `<div class="card error fade-in"><h3>The quiz didn't start</h3><pre>${esc(q.message)}</pre>
-        <div class="row" style="margin-top:12px"><button class="btn primary" data-act="quiz" data-path="${esc(q.scope)}">Try again</button><button class="btn" data-act="closeQuiz">Back</button></div></div>
-        ${state.assistants.length ? chooseAssistant(Object.assign({}, q, { message: "Or run it with your assistant:" })) : ""}`;
+      body = `<div class="card error fade-in"><h3>${t("The quiz didn't start")}</h3><pre>${esc(q.message)}</pre>
+        <div class="row" style="margin-top:12px"><button class="btn primary" data-act="quiz" data-path="${esc(q.scope)}">${t("Try again")}</button><button class="btn" data-act="closeQuiz">${t("Back")}</button></div></div>
+        ${state.assistants.length ? chooseAssistant(Object.assign({}, q, { message: undefined, orRun: true })) : ""}`;
     } else if (q.phase === "asking") {
       body = asking(q);
     } else if (q.phase === "done") {
@@ -444,36 +504,36 @@
     const shown = files.slice(0, 4);
     const models = q.models || [];
     return `<div class="card fade-in">
-      <h3>You'll be quizzed on</h3>
+      <h3>${t("You'll be quizzed on")}</h3>
       <div class="files">${shown
         .map(
-          (f) => `<div class="file" tabindex="0" data-act="openFile" data-path="${esc(f.path)}" title="Open ${esc(f.path)}">
-            <div class="grow"><div class="name ellipsis">${esc(f.path.split("/").pop())}</div><div class="dir ellipsis">${esc(f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "/")} · lines ${esc(f.span)}</div></div>
-            <div class="count"><b>${fmt(f.lines)}</b> lines</div>
+          (f) => `<div class="file" tabindex="0" data-act="openFile" data-path="${esc(f.path)}" title="${t("Open {file}", { file: esc(f.path) })}">
+            <div class="grow"><div class="name ellipsis">${esc(f.path.split("/").pop())}</div><div class="dir ellipsis">${esc(f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "/")} · ${t("lines {range}", { range: esc(f.span) })}</div></div>
+            <div class="count">${tn(f.lines, "{n} line", "{n} lines", { n: `<b>${fmt(f.lines)}</b>` })}</div>
           </div>`,
         )
         .join("")}</div>
-      ${files.length > shown.length ? `<div class="more">and ${plural(files.length - shown.length, "more file")}</div>` : ""}
-      ${q.truncated ? `<div class="more">Cut to the riskiest ${fmt(q.lines)} lines to keep it short. Quiz again afterwards for the rest.</div>` : ""}
-      ${files.length && files[0].tools && files[0].tools.length ? `<div class="more">Written by ${esc([...new Set(files.flatMap((f) => f.tools))].join(", "))}</div>` : ""}
+      ${files.length > shown.length ? `<div class="more">${tn(files.length - shown.length, "and {n} more file", "and {n} more files")}</div>` : ""}
+      ${q.truncated ? `<div class="more">${tn(q.lines, "Cut to the riskiest line to keep it short. Quiz again afterwards for the rest.", "Cut to the riskiest {n} lines to keep it short. Quiz again afterwards for the rest.")}</div>` : ""}
+      ${files.length && files[0].tools && files[0].tools.length ? `<div class="more">${t("Written by {tools}", { tools: esc([...new Set(files.flatMap((f) => f.tools))].join(", ")) })}</div>` : ""}
     </div>
     <div class="card fade-in">
-      <h3>How deep?</h3>
-      <div class="seg" role="radiogroup" aria-label="Quiz length">
-        <button role="radio" aria-checked="${depth === "quick"}" class="${depth === "quick" ? "on" : ""}" data-act="depth" data-depth="quick"><b>Quick</b><span>${q.counts ? q.counts.quick : 3} questions</span><span>about 2 min</span></button>
-        <button role="radio" aria-checked="${depth === "thorough"}" class="${depth === "thorough" ? "on" : ""}" data-act="depth" data-depth="thorough"><b>Thorough</b><span>${q.counts ? q.counts.thorough : 5} questions</span><span>about 5 min</span></button>
+      <h3>${t("How deep?")}</h3>
+      <div class="seg" role="radiogroup" aria-label="${t("Quiz length")}">
+        <button role="radio" aria-checked="${depth === "quick"}" class="${depth === "quick" ? "on" : ""}" data-act="depth" data-depth="quick"><b>${t("Quick")}</b><span>${tn(q.counts ? q.counts.quick : 3, "{n} question", "{n} questions")}</span><span>${t("about 2 min")}</span></button>
+        <button role="radio" aria-checked="${depth === "thorough"}" class="${depth === "thorough" ? "on" : ""}" data-act="depth" data-depth="thorough"><b>${t("Thorough")}</b><span>${tn(q.counts ? q.counts.thorough : 5, "{n} question", "{n} questions")}</span><span>${t("about 5 min")}</span></button>
       </div>
-      <button class="btn primary block" style="margin-top:12px" data-act="begin" data-mode="quiz">${ICON.quiz} Start the quiz</button>
+      <button class="btn primary block" style="margin-top:12px" data-act="begin" data-mode="quiz">${ICON.quiz} ${t("Start the quiz")}</button>
       <div class="row" style="margin-top:8px">
-        <button class="btn grow" data-act="begin" data-mode="explain" title="Describe the code in a paragraph instead of answering questions">Explain it instead</button>
-        <button class="btn grow" data-act="closeQuiz">Pick another file</button>
+        <button class="btn grow" data-act="begin" data-mode="explain" title="${t("Describe the code in a paragraph instead of answering questions")}">${t("Explain it instead")}</button>
+        <button class="btn grow" data-act="closeQuiz">${t("Pick another file")}</button>
       </div>
       ${
         q.hasModel
           ? models.length > 1
-            ? `<div class="model">Graded by <select id="model" aria-label="Model">${models.map((m) => `<option value="${esc(m.id)}" ${m.name === q.model ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></div>`
-            : `<div class="model">Graded by ${esc(q.model || "VS Code's AI")}</div>`
-          : `<div class="model">No AI model in VS Code: you'll pick your coding assistant next.</div>`
+            ? `<div class="model">${t("Graded by {model}", { model: `<select id="model" aria-label="${t("Model")}">${models.map((m) => `<option value="${esc(m.id)}" ${m.name === q.model ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select>` })}</div>`
+            : `<div class="model">${t("Graded by {model}", { model: q.model ? esc(q.model) : t("VS Code's AI") })}</div>`
+          : `<div class="model">${t("No AI model in VS Code: you'll pick your coding assistant next.")}</div>`
       }
     </div>`;
   }
@@ -482,34 +542,34 @@
     const key = `explain|${quizKey(q)}`;
     if (local.key !== key) local = { key, index: 0, drafts: [""], depth: local.depth };
     return `<div class="card qcard fade-in">
-        <div class="qnum">Explain it in your own words</div>
-        <div class="qtext">What does this code do, why is it built this way, and how could it fail?</div>
-        <div class="qmeta">${esc(q.span || "")} · a paragraph is plenty</div>
-        <textarea id="answer" style="min-height:170px" placeholder="For example: it retries a payment when the network fails, waiting longer each time so…" aria-label="Your explanation">${esc(local.drafts[0] || "")}</textarea>
+        <div class="qnum">${t("Explain it in your own words")}</div>
+        <div class="qtext">${t("What does this code do, why is it built this way, and how could it fail?")}</div>
+        <div class="qmeta">${esc(q.span || "")} · ${t("a paragraph is plenty")}</div>
+        <textarea id="answer" style="min-height:170px" placeholder="${t("For example: it retries a payment when the network fails, waiting longer each time so…")}" aria-label="${t("Your explanation")}">${esc(local.drafts[0] || "")}</textarea>
         <div class="qactions">
-          <button class="btn ghost" data-act="retake">Back</button>
-          <button class="btn primary" data-act="submitExplain">${ICON.check} Check my explanation</button>
+          <button class="btn ghost" data-act="retake">${t("Back")}</button>
+          <button class="btn primary" data-act="submitExplain">${ICON.check} ${t("Check my explanation")}</button>
         </div>
       </div>
-      <div class="model">Graded by ${esc(q.model || "VS Code's AI")}</div>`;
+      <div class="model">${t("Graded by {model}", { model: q.model ? esc(q.model) : t("VS Code's AI") })}</div>`;
   }
 
   function chooseAssistant(q) {
     const list = state.assistants || [];
     const COLORS = { "anthropic.claude-code": "#d97757", "github.copilot-chat": "#6e7bf2", "kilocode.kilo-code": "#e6b800", cursor: "#2b2b2b", "saoudrizwan.claude-dev": "#14919b", "rooveterinaryinc.roo-cline": "#7c4dcc" };
-    const sub = (id) => (id === "github.copilot-chat" ? "Fills in the chat for you" : "Copies the quiz, opens the chat");
+    const sub = (id) => (id === "github.copilot-chat" ? t("Fills in the chat for you") : t("Copies the quiz, opens the chat"));
     return `<div class="card fade-in">
-      <h3>Run the quiz with your assistant</h3>
-      <p style="margin:0">${esc(q.message || "VS Code has no AI model to run the quiz here, so let your coding assistant ask the questions. It records your score in Grok-map when you're done.")}</p>
+      <h3>${t("Run the quiz with your assistant")}</h3>
+      <p style="margin:0">${q.orRun ? t("Or run it with your assistant:") : q.message ? esc(q.message) : t("VS Code has no AI model to run the quiz here, so let your coding assistant ask the questions. It records your score in Grok-map when you're done.")}</p>
       <div class="assist">
         ${list
           .map(
             (a) => `<button data-act="handoff" data-id="${esc(a.id)}"><span class="mark" style="background:${COLORS[a.id] || "#555"}">${esc(a.name[0])}</span><span><div class="nm">${esc(a.name)}</div><div class="sub">${sub(a.id)}</div></span></button>`,
           )
           .join("")}
-        <button data-act="handoff" data-id="copy"><span class="mark" style="background:var(--card-hi);color:var(--fg)">${ICON.copy}</span><span><div class="nm">Copy the quiz</div><div class="sub">Paste it into any AI chat</div></span></button>
+        <button data-act="handoff" data-id="copy"><span class="mark" style="background:var(--card-hi);color:var(--fg)">${ICON.copy}</span><span><div class="nm">${t("Copy the quiz")}</div><div class="sub">${t("Paste it into any AI chat")}</div></span></button>
       </div>
-      <p class="note">Want quizzes right here? Install an extension that adds a model to VS Code, such as <a data-act="link" data-url="https://marketplace.visualstudio.com/items?itemName=GitHub.copilot-chat">GitHub Copilot</a>.</p>
+      <p class="note">${t("Want quizzes right here? Install an extension that adds a model to VS Code, such as {copilot}.", { copilot: `<a data-act="link" data-url="https://marketplace.visualstudio.com/items?itemName=GitHub.copilot-chat">GitHub Copilot</a>` })}</p>
     </div>`;
   }
 
@@ -523,44 +583,44 @@
     const i = Math.min(local.index, q.questions.length - 1);
     const item = q.questions[i];
     const last = i === q.questions.length - 1;
-    const answered = local.drafts.filter((d) => d && d.trim()).length;
+    const answered = local.drafts.filter((d) => d && d.trim() && d !== SKIP).length;
     return `<div class="steps" aria-hidden="true">${q.questions.map((_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div>
       <div class="card qcard fade-in">
-        <div class="qnum">Question ${i + 1} of ${q.questions.length}${item.topic ? ` · ${esc(item.topic)}` : ""}</div>
+        <div class="qnum">${t("Question {n} of {total}", { n: fmt(i + 1), total: fmt(q.questions.length) })}${item.topic ? ` · ${esc(item.topic)}` : ""}</div>
         <div class="qtext">${rich(item.question)}</div>
-        <div class="qmeta">${item.lines ? `Lines ${esc(item.lines)}` : ""}</div>
-        <textarea id="answer" placeholder="Answer in your own words. Two or three sentences is plenty." aria-label="Your answer">${esc(local.drafts[i] || "")}</textarea>
+        <div class="qmeta">${item.lines ? t("Lines {range}", { range: esc(item.lines) }) : ""}</div>
+        <textarea id="answer" placeholder="${t("Answer in your own words. Two or three sentences is plenty.")}" aria-label="${t("Your answer")}">${esc(shown(local.drafts[i]))}</textarea>
         <div class="qactions">
-          <span class="kbd">${navigator.platform.includes("Mac") ? "⌘" : "Ctrl"}+Enter to continue</span>
-          ${i > 0 ? `<button class="btn ghost" data-act="prevQ">Back</button>` : ""}
-          ${!last && (answered > 0 || i > 0) ? `<button class="btn ghost" data-act="finishNow" title="Grade now; questions you haven't answered count as 'I don't know'">Finish now</button>` : ""}
-          <button class="btn" data-act="skipQ">I don't know</button>
-          <button class="btn primary" data-act="nextQ">${last ? `${ICON.check} Check my answers` : "Next"}</button>
+          <span class="kbd">${t("{key}+Enter to continue", { key: navigator.platform.includes("Mac") ? "⌘" : "Ctrl" })}</span>
+          ${i > 0 ? `<button class="btn ghost" data-act="prevQ">${t("Back")}</button>` : ""}
+          ${!last && (answered > 0 || i > 0) ? `<button class="btn ghost" data-act="finishNow" title="${t("Grade now; questions you haven't answered count as \"I don't know\"")}">${t("Finish now")}</button>` : ""}
+          <button class="btn" data-act="skipQ">${t("I don't know")}</button>
+          <button class="btn primary" data-act="nextQ">${last ? `${ICON.check} ${t("Check my answers")}` : t("Next")}</button>
         </div>
       </div>
-      ${q.model ? `<div class="model">Questions by ${esc(q.model)}</div>` : ""}`;
+      ${q.model ? `<div class="model">${t("Questions by {model}", { model: esc(q.model) })}</div>` : ""}`;
   }
 
   function done(q) {
     const score = Math.round((q.score || 0) * 100);
-    const titles = { understood: "You understand this code", partly: "Partly there", "not-yet": "Not yet" };
+    const titles = { understood: t("You understand this code"), partly: t("Partly there"), "not-yet": t("Not yet") };
     const subs = {
-      understood: "This code now counts as understood, by you.",
-      partly: "It's recorded as skimmed. Read the explanations below, then try again later.",
-      "not-yet": "Nothing changes for this code. Read the explanations below, then try again.",
+      understood: t("This code now counts as understood, by you."),
+      partly: t("It's recorded as skimmed. Read the explanations below, then try again later."),
+      "not-yet": t("Nothing changes for this code. Read the explanations below, then try again."),
     };
-    const v = (s) => (s >= 1 ? ["v1", "Correct"] : s > 0 ? ["v05", "Partly"] : ["v0", "Missed"]);
+    const v = (s) => (s >= 1 ? ["v1", t("Correct")] : s > 0 ? ["v05", t("Partly")] : ["v0", t("Missed")]);
     return `<div class="card result fade-in">
-        ${ring(score, 108, "score", `Score ${score}%`)}
-        <h2>${esc(titles[q.verdict] || "Done")}</h2><p>${esc(subs[q.verdict] || "")}</p>
-        ${q.saved ? `<div class="saved">${ICON.check}<span>${esc(q.saved)}</span></div>` : `<div class="saved"><div class="orb" style="width:14px;height:14px"></div><span>Saving your result…</span></div>`}
+        ${ring(score, 108, t("score"), t("Score {pct}", { pct: pct(score) }))}
+        <h2>${titles[q.verdict] || t("Done")}</h2><p>${subs[q.verdict] || ""}</p>
+        ${q.saved ? `<div class="saved">${ICON.check}<span>${esc(q.saved)}</span></div>` : `<div class="saved"><div class="orb" style="width:14px;height:14px"></div><span>${t("Saving your result…")}</span></div>`}
         ${q.committed ? `<div class="saved">${ICON.check}<span>${esc(q.committed)}</span></div>` : ""}
         <div class="stack" style="margin-top:12px">
-          ${q.canCommit ? `<button class="btn primary block" data-act="commitLedger" title="Commits only .grokmap/ledger.jsonl. Nothing is pushed.">${ICON.check} Commit to git</button>` : ""}
-          <button class="btn block" data-act="retake">${q.verdict === "understood" ? "Quiz me again" : "Retake with new questions"}</button>
+          ${q.canCommit ? `<button class="btn primary block" data-act="commitLedger" title="${t("Commits only .grokmap/ledger.jsonl. Nothing is pushed.")}">${ICON.check} ${t("Commit to git")}</button>` : ""}
+          <button class="btn block" data-act="retake">${q.verdict === "understood" ? t("Quiz me again") : t("Retake with new questions")}</button>
         </div>
       </div>
-      ${q.missing && q.missing.length ? `<div class="card answer-card fade-in"><div class="ans-label" style="margin-top:0">What your explanation left out</div><ul class="missing">${q.missing.map((m) => `<li>${rich(m)}</li>`).join("")}</ul></div>` : ""}
+      ${q.missing && q.missing.length ? `<div class="card answer-card fade-in"><div class="ans-label" style="margin-top:0">${t("What your explanation left out")}</div><ul class="missing">${q.missing.map((m) => `<li>${rich(m)}</li>`).join("")}</ul></div>` : ""}
       ${(q.questions || [])
         .map((item, i) => {
           const g = (q.grades || [])[i] || { score: 0, feedback: "", answer: "" };
@@ -568,13 +628,17 @@
           return `<div class="card answer-card fade-in">
             <div class="row" style="align-items:flex-start"><div class="q grow">${i + 1}. ${rich(item.question)}</div><span class="verdict ${cls}">${word}</span></div>
             ${g.feedback ? `<div class="ans">${rich(g.feedback)}</div>` : ""}
-            <div class="ans-label">${q.mode === "explain" ? "Your explanation" : "Your answer"}</div><div class="ans yours">${esc((q.answers || [])[i] || "(no answer)")}</div>
-            ${g.answer ? `<div class="ans-label">${q.mode === "explain" ? "A good explanation" : "A good answer"}</div><div class="ans">${rich(g.answer)}</div>` : ""}
+            <div class="ans-label">${q.mode === "explain" ? t("Your explanation") : t("Your answer")}</div><div class="ans yours">${(q.answers || [])[i] && (q.answers || [])[i] !== SKIP ? esc(q.answers[i]) : (q.answers || [])[i] === SKIP ? t("I don't know") : t("(no answer)")}</div>
+            ${g.answer ? `<div class="ans-label">${q.mode === "explain" ? t("A good explanation") : t("A good answer")}</div><div class="ans">${rich(g.answer)}</div>` : ""}
           </div>`;
         })
         .join("")}
-      <div class="row"><button class="btn primary grow" data-act="closeQuiz">Back to overview</button></div>`;
+      <div class="row"><button class="btn primary grow" data-act="closeQuiz">${t("Back to overview")}</button></div>`;
   }
+
+  // "I don't know" is sent to the extension in English, so grading treats it as blank in any language
+  const SKIP = "I don't know";
+  const shown = (draft) => (draft === SKIP ? "" : draft || "");
 
   // ------------------------------------------------------------ render + events
 
@@ -620,7 +684,7 @@
       case "nextQ":
       case "skipQ": {
         if (!q || !q.questions) return;
-        if (name === "skipQ") local.drafts[local.index] = "I don't know";
+        if (name === "skipQ") local.drafts[local.index] = SKIP;
         if (local.index < q.questions.length - 1) {
           local.index++;
           vscode.setState(local);
@@ -739,6 +803,7 @@
   window.addEventListener("message", (e) => {
     if (e.data && e.data.type === "state") {
       state = e.data.state;
+      if (state.i18n) setLanguage(state.i18n.lang, state.i18n.strings);
       render();
     }
   });

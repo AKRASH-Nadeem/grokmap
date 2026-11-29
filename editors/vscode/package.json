@@ -2,7 +2,7 @@
   "name": "grokmap",
   "displayName": "Grok-map: who understands this code?",
   "description": "See which AI-written code nobody on your team understands, and fix it with a 2-minute quiz. A dashboard in the sidebar, colours in the gutter, quizzes run by VS Code's AI or your own assistant.",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "publisher": "aadithya-kl",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -48,73 +48,73 @@
     "commands": [
       {
         "command": "grokmap.openPanel",
-        "title": "Open panel",
+        "title": "%command.openPanel%",
         "category": "Grok-map",
         "icon": "media/activity.svg"
       },
       {
         "command": "grokmap.openPanelInEditor",
-        "title": "Open in editor tab",
+        "title": "%command.openPanelInEditor%",
         "category": "Grok-map",
         "icon": "$(link-external)"
       },
       {
         "command": "grokmap.chooseRepo",
-        "title": "Switch repository\u2026",
+        "title": "%command.chooseRepo%",
         "category": "Grok-map",
         "icon": "$(repo)"
       },
       {
         "command": "grokmap.closeRepo",
-        "title": "Close repository",
+        "title": "%command.closeRepo%",
         "category": "Grok-map",
         "icon": "$(close)"
       },
       {
         "command": "grokmap.refreshPanel",
-        "title": "Refresh panel",
+        "title": "%command.refreshPanel%",
         "category": "Grok-map",
         "icon": "$(refresh)"
       },
       {
         "command": "grokmap.quizNobodyChecked",
-        "title": "Quiz me on code nobody checked",
+        "title": "%command.quizNobodyChecked%",
         "category": "Grok-map"
       },
       {
         "command": "grokmap.installCli",
-        "title": "Install the Grok-map command-line tool",
+        "title": "%command.installCli%",
         "category": "Grok-map"
       },
       {
         "command": "grokmap.welcome",
-        "title": "Get started",
+        "title": "%command.welcome%",
         "category": "Grok-map"
       },
       {
         "command": "grokmap.quiz",
-        "title": "Quiz me on this file",
+        "title": "%command.quiz%",
         "category": "Grok-map",
         "icon": "$(mortar-board)"
       },
       {
         "command": "grokmap.quizBrief",
-        "title": "Copy a quiz brief for my AI assistant",
+        "title": "%command.quizBrief%",
         "category": "Grok-map"
       },
       {
         "command": "grokmap.who",
-        "title": "Who understands this file?",
+        "title": "%command.who%",
         "category": "Grok-map"
       },
       {
         "command": "grokmap.toggle",
-        "title": "Toggle gutter colours",
+        "title": "%command.toggle%",
         "category": "Grok-map"
       },
       {
         "command": "grokmap.refresh",
-        "title": "Refresh gutter",
+        "title": "%command.refresh%",
         "category": "Grok-map"
       }
     ],
@@ -156,23 +156,56 @@
         "grokmap.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Show Grok-map colours in the gutter."
+          "description": "%config.enabled%"
         },
         "grokmap.command": {
           "type": "string",
           "default": "grokmap",
-          "markdownDescription": "Command that runs Grok-map. Use `uvx grokmap` if you don't want to install it, or a full path such as `/home/me/.local/bin/grokmap`. Set it in your user settings: for safety, a repository's own `.vscode/settings.json` can't change it.",
+          "markdownDescription": "%config.command%",
           "scope": "machine"
         },
         "grokmap.tintLines": {
           "type": "boolean",
           "default": false,
-          "description": "Also tint the background of AI-written lines, not just the gutter."
+          "description": "%config.tintLines%"
         },
         "grokmap.statusBar": {
           "type": "boolean",
           "default": true,
-          "description": "Show the file's comprehension debt in the status bar."
+          "description": "%config.statusBar%"
+        },
+        "grokmap.language": {
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "en",
+            "zh-cn",
+            "zh-tw",
+            "ja",
+            "ko",
+            "es",
+            "pt-br",
+            "de",
+            "fr",
+            "ru",
+            "hi"
+          ],
+          "enumItemLabels": [
+            "Auto",
+            "English",
+            "简体中文",
+            "繁體中文",
+            "日本語",
+            "한국어",
+            "Español",
+            "Português (Brasil)",
+            "Deutsch",
+            "Français",
+            "Русский",
+            "हिन्दी"
+          ],
+          "description": "%config.language%"
         }
       }
     },
@@ -190,7 +223,7 @@
         {
           "type": "webview",
           "id": "grokmap.panel",
-          "name": "Overview",
+          "name": "%view.overview%",
           "icon": "media/activity.svg",
           "contextualTitle": "Grok-map"
         }
@@ -199,13 +232,13 @@
     "walkthroughs": [
       {
         "id": "start",
-        "title": "Get started with Grok-map",
-        "description": "Find the AI-written code nobody on your team understands, and fix it with a 2-minute quiz.",
+        "title": "%walkthrough.title%",
+        "description": "%walkthrough.description%",
         "steps": [
           {
             "id": "install",
-            "title": "Install the Grok-map tool",
-            "description": "Grok-map reads your git history with a small command-line tool. One click installs it with uv or pip.\n[Install for me](command:grokmap.installCli)",
+            "title": "%walkthrough.install.title%",
+            "description": "%walkthrough.install.description%",
             "media": {
               "markdown": "media/walkthrough/install.md"
             },
@@ -215,8 +248,8 @@
           },
           {
             "id": "repo",
-            "title": "Pick a repository",
-            "description": "Open the Grok-map panel and choose any git repository. It doesn't need to be open as a folder.\n[Choose a repository](command:grokmap.chooseRepo)",
+            "title": "%walkthrough.repo.title%",
+            "description": "%walkthrough.repo.description%",
             "media": {
               "markdown": "media/walkthrough/repo.md"
             },
@@ -227,8 +260,8 @@
           },
           {
             "id": "quiz",
-            "title": "Take your first quiz",
-            "description": "Three questions on code an AI wrote. Questions are written and graded by the AI model you already have in VS Code, or by your coding assistant.\n[Quiz me on code nobody checked](command:grokmap.quizNobodyChecked)",
+            "title": "%walkthrough.quiz.title%",
+            "description": "%walkthrough.quiz.description%",
             "media": {
               "markdown": "media/walkthrough/quiz.md"
             },
@@ -238,8 +271,8 @@
           },
           {
             "id": "share",
-            "title": "Share it with your team",
-            "description": "Your result is saved in .grokmap/ledger.jsonl. Commit it (the panel has a button) and the whole team's gutter turns green for that code.",
+            "title": "%walkthrough.share.title%",
+            "description": "%walkthrough.share.description%",
             "media": {
               "markdown": "media/walkthrough/share.md"
             },
@@ -253,7 +286,7 @@
   },
   "scripts": {
     "compile": "tsc -p .",
-    "test": "npm run compile && node --test out/test/model.test.js out/test/panelModel.test.js out/test/extension.test.js out/test/panel.test.js",
+    "test": "npm run compile && node --test out/test/i18n.test.js out/test/model.test.js out/test/panelModel.test.js out/test/extension.test.js out/test/panel.test.js",
     "package": "npm run compile && vsce package --no-dependencies -o grokmap.vsix"
   },
   "devDependencies": {

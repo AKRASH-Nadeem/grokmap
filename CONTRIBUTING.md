@@ -58,6 +58,16 @@ This is the most useful kind of first contribution.
 3. Add a case to `test_builtin_signatures` in `tests/test_detect_config.py`, and a negative case if the name could appear in ordinary commit messages.
 4. Add the agent to the table in the README and link the example commit in your PR.
 
+## Translations
+
+The VS Code extension and the READMEs are translated by hand, and a native speaker's review is the most welcome fix there is.
+
+- **Fix a translation:** edit `editors/vscode/l10n/<language>.json`. The keys are the English text; change only the values. Keep every `{placeholder}` exactly as it is. A plural has one entry per form your language uses (`one`, `few`, `many`, `other`).
+- **Commands, settings and the walkthrough:** `editors/vscode/package.nls.<language>.json`.
+- **README:** `docs/i18n/README.<language>.md`. It covers the main sections and links to the English README for the full reference.
+- **Add a language:** copy `l10n/de.json` to `l10n/<code>.json` using VS Code's language code (for example `it`, `tr`, `pl`), translate the values, add the language to `LANGUAGES` in `editors/vscode/src/i18n.ts` and to the `grokmap.language` setting in `package.json`, and add a `package.nls.<code>.json`.
+- **Check it:** `cd editors/vscode && npm test` fails if a string is missing, a placeholder changed or a plural form is missing.
+
 ## Before you open a pull request
 
 ```bash

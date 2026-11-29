@@ -32,7 +32,7 @@ test("hover names the agent, the commit and offers a quiz only when useful", () 
   const commits = { aaa: { author: "Priya", date: "2026-08-24", summary: "Payments [retry]", agent: "claude" } };
   const unread = hoverMarkdown(toSpans([L(3, "unread", "aaa", { agent: "claude" })])[0], commits, "command:grokmap.quiz");
   assert.match(unread, /Nobody has checked this/);
-  assert.match(unread, /Claude \(committed by Priya\)/);
+  assert.match(unread, /Claude \\\(committed by Priya\\\)/);
   assert.match(unread, /Payments \\\[retry\\\]/);
   assert.match(unread, /\[Quiz me on this\]\(command:grokmap\.quiz\)/);
   const ok = hoverMarkdown(toSpans([L(3, "understood", "aaa", { agent: "claude", understood_by: ["ana@x.io"] })])[0], commits, "command:x");
