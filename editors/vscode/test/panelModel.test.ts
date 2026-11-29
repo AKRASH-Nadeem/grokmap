@@ -10,6 +10,7 @@ import {
   fileKind,
   folders,
   pickBase,
+  progressView,
   commitMessage,
   enforceBlanks,
   explainPrompt,
@@ -296,4 +297,58 @@ test("branch: base choice and the summary", () => {
     ["y.py", "x.py"],
   );
   assert.equal(branchView("feat", { base: "main", commits: 1, ai: 0, human: 3, understood: 0, unread: 0, tools: {}, files: [] }), undefined);
+});
+
+test("critical files come first and keep their own totals under code only", () => {
+  const st = {
+    repo: "r",
+    total: stats(0, 0),
+    critical_files: ["pay/charge.py", "pay/charge_test.py"],
+    files: {
+      "web/a.ts": stats(50, 50),
+      "pay/charge.py": stats(10, 2),
+      "pay/charge_test.py": stats(8, 8),
+    },
+  };
+  const { list } = riskyFiles(st);
+  assert.deepEqual(
+    list.map((f) => [f.path, !!f.critical]),
+    [
+      ["pay/charge_test.py", true], // both critical: the one with more unchecked lines first
+      ["pay/charge.py", true],
+      ["web/a.ts", false], // 50 unchecked lines, but not critical
+    ],
+  );
+  const c = codeOnly(st);
+  assert.deepEqual(c.status.critical_files, ["pay/charge.py"]);
+  assert.equal(c.status.critical!.ai, 10);
+  const d = dashboard(c.status);
+  assert.equal(d.critical!.open, 2);
+  assert.equal(d.critical!.understoodPct, 80);
+  assert.equal(dashboard({ ...st, critical: null }).critical, null);
+});
+
+test("progress view: labels, this week, and the change since the first week", () => {
+  const v = progressView({
+    me: "me@x",
+    this_week: { start: "2026-11-23", lines: 40, understood: 30, people: 2, me: { lines: 25, understood: 20, sessions: 1 } },
+    last_week: { lines: 10, understood: 10, people: 1, me: { lines: 10, understood: 10, sessions: 1 } },
+    streak_weeks: 2,
+    weeks: [
+      { start: "2026-11-16", checked: 10, understood_lines: 10, me: 10, ai: 100, understood: 10, understood_pct: 10 },
+      { start: "2026-11-23", checked: 40, understood_lines: 30, me: 25, ai: 100, understood: 40, understood_pct: 40 },
+    ],
+  })!;
+  assert.deepEqual(
+    v.points.map((p) => [p.label, p.pct]),
+    [
+      ["Nov 16", 10],
+      ["Nov 23", 40],
+    ],
+  );
+  assert.equal(v.me, 25);
+  assert.equal(v.meLastWeek, 10);
+  assert.equal(v.change, 30);
+  assert.equal(v.streak, 2);
+  assert.equal(progressView(undefined), undefined);
 });

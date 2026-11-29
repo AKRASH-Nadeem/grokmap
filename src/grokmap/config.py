@@ -167,33 +167,26 @@ critical = []
 """
 
 
-def add_excludes(root: Path, globs: list[str], remove: bool = False) -> tuple[Path, list[str]]:
-    """Add (or remove) globs in the `exclude` list of `.grokmap.toml`, creating the file if needed.
+SETTABLE = {"pass_score": float, "decay_days": int, "max_debt": float}
 
-    Returns the config path and the resulting list. Raises ValueError when the configuration
-    lives in pyproject.toml, which we don't rewrite.
-    """
-    import json
-    import re
 
+def _editable_config(root: Path, what: str) -> Path:
+    """The .grokmap.toml to edit, created from the template if missing. Refuses pyproject.toml."""
     path = root / ".grokmap.toml"
     if not path.exists():
         pyproject = root / "pyproject.toml"
         if pyproject.exists() and "grokmap" in tomllib.loads(pyproject.read_text(encoding="utf-8")).get("tool", {}):
             raise ValueError(
-                "this repository keeps its Grok-map settings in pyproject.toml; add the paths to [tool.grokmap] exclude there"
+                f"this repository keeps its Grok-map settings in pyproject.toml; change {what} in [tool.grokmap] there"
             )
         path.write_text(DEFAULT_TOML, encoding="utf-8")
-    text = path.read_text(encoding="utf-8")
-    current = [str(g) for g in tomllib.loads(text).get("grokmap", {}).get("exclude", [])]
-    if remove:
-        updated = [g for g in current if g not in globs]
-    else:
-        updated = current + [g for g in globs if g not in current]
-    rendered = "exclude = [" + ", ".join(json.dumps(g) for g in updated) + "]"
+    return path
+
+
+def _write_key(path: Path, text: str, key: str, rendered: str, multiline_list: bool) -> None:
     section = re.search(r"(?m)^\[grokmap\]\s*$", text)
-    key = re.compile(r"(?ms)^exclude\s*=\s*\[.*?\]")
-    found = key.search(text, section.end() if section else 0)
+    pattern = re.compile(rf"(?ms)^{key}\s*=\s*\[.*?\]" if multiline_list else rf"(?m)^{key}\s*=.*$")
+    found = pattern.search(text, section.end() if section else 0)
     if found:
         text = text[: found.start()] + rendered + text[found.end() :]
     elif section:
@@ -202,4 +195,57 @@ def add_excludes(root: Path, globs: list[str], remove: bool = False) -> tuple[Pa
         text = text.rstrip("\n") + "\n\n[grokmap]\n" + rendered + "\n"
     tomllib.loads(text)  # never write a file we can't read back
     path.write_text(text, encoding="utf-8")
+
+
+def edit_list(root: Path, key: str, globs: list[str], remove: bool = False) -> tuple[Path, list[str]]:
+    """Add (or remove) globs in a list setting (`exclude` or `critical`) of `.grokmap.toml`.
+
+    Creates the file from the template if needed and keeps the rest of it. Returns the config
+    path and the resulting list. Raises ValueError when the settings live in pyproject.toml.
+    """
+    import json
+
+    if key not in ("exclude", "critical", "include"):
+        raise ValueError(f"not a list setting: {key}")
+    path = _editable_config(root, key)
+    text = path.read_text(encoding="utf-8")
+    current = [str(g) for g in tomllib.loads(text).get("grokmap", {}).get(key, [])]
+    updated = [g for g in current if g not in globs] if remove else current + [g for g in globs if g not in current]
+    _write_key(path, text, key, f"{key} = [" + ", ".join(json.dumps(g) for g in updated) + "]", True)
     return path, updated
+
+
+def add_excludes(root: Path, globs: list[str], remove: bool = False) -> tuple[Path, list[str]]:
+    return edit_list(root, "exclude", globs, remove)
+
+
+def set_value(root: Path, key: str, raw: str) -> tuple[Path, float | int]:
+    """Set a scalar setting (pass_score, decay_days, max_debt) in `.grokmap.toml`, validated."""
+    if key not in SETTABLE:
+        raise ValueError(f"can't set {key}; settable: {', '.join(SETTABLE)}")
+    try:
+        value = SETTABLE[key](raw)
+    except ValueError:
+        raise ValueError(f"{key} must be a number") from None
+    if key == "pass_score" and not 0 < value <= 1:
+        raise ValueError("pass_score must be between 0 and 1, for example 0.7")
+    if key == "decay_days" and not 1 <= value <= 3650:
+        raise ValueError("decay_days must be between 1 and 3650")
+    if key == "max_debt" and not 0 <= value <= 100:
+        raise ValueError("max_debt must be a percentage between 0 and 100")
+    path = _editable_config(root, key)
+    _write_key(path, path.read_text(encoding="utf-8"), key, f"{key} = {value}", False)
+    return path, value
+
+
+def config_source(root: Path) -> str | None:
+    if (root / ".grokmap.toml").exists():
+        return ".grokmap.toml"
+    pyproject = root / "pyproject.toml"
+    if pyproject.exists():
+        try:
+            if "grokmap" in tomllib.loads(pyproject.read_text(encoding="utf-8")).get("tool", {}):
+                return "pyproject.toml"
+        except tomllib.TOMLDecodeError:
+            pass
+    return None

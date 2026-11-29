@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.7.2
+
+- **Progress.** `grokmap progress` (and a card in the VS Code panel):
+  - how many lines you and the team checked this week, last week, and your streak
+  - a 12-week line of how much of today's AI-written code had been understood at the end of each week. It's computed from the ledger as it stood then, so it has history from day one.
+- **Critical paths first.**
+  - `grokmap critical PATH` marks a file or folder as critical (`--remove` undoes it).
+  - `grokmap quiz --critical` quizzes only those paths, and `status --json` lists the critical files.
+  - In the panel, critical code gets its own card with **Quiz me on critical code first**, is listed first under Needs attention, and any row can be marked critical.
+- **Settings.**
+  - `grokmap config` shows the settings, and `grokmap config set pass_score 0.8` (or `decay_days`, `max_debt`) changes one in `.grokmap.toml`, validated.
+  - The panel has a settings screen (⚙). For the repository: pass score, fading time, critical and ignored paths. Just for you: quiz length, code only, gutter colours, AI model.
+- **Instant loading.** The panel shows the last numbers for a repository right away, marked as refreshing, while new ones load. It helps most on large repositories.
+
 ## 0.7.1
 
 Security fixes from a full checkup. Upgrading is recommended, especially if you use the MCP server.

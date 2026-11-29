@@ -169,6 +169,7 @@ The [Grok-map extension](editors/vscode) adds a **Grok-map panel** to the sideba
 - **Quizzes:** take one right there. Questions are written and graded by the AI model you already have in VS Code (such as Copilot), and the result goes straight into the ledger.
 - **This branch:** the AI-written lines your branch adds that you haven't checked, with **Quiz me before I push**.
 - **Files or folders, code only:** see which areas nobody understands, with tests, docs and data left out by default. Hover a row to quiz, mark as reviewed, or ignore it.
+- **Progress and critical paths:** what you and the team checked this week, the understood-% trend, and critical folders shown and quizzed first.
 - **Hand-off:** with no model, one click passes the quiz to Claude Code, Copilot Chat, Kilo Code, Cline, Roo Code or Cursor.
 
 ![The Grok-map panel in VS Code](docs/vscode-panel.png)
@@ -208,6 +209,9 @@ Commit `.grokmap/ledger.jsonl` so your whole team shares one map. It's one JSON 
 | `grokmap lines FILE` | Per-line states for one file, as an editor sees it (`--json`, `--stdin` for unsaved text). Used by the VS Code extension. |
 | `grokmap hook install` | Pre-push reminder when you push AI-written lines nobody has checked (`--block` to stop the push instead). |
 | `grokmap ignore PATH…` | Leave files or folders out of Grok-map (adds them to `exclude` in `.grokmap.toml`; `--remove` undoes it). |
+| `grokmap critical PATH…` | Mark files or folders as critical paths: listed first, with their own quiz (`quiz --critical`). `--remove` undoes it. |
+| `grokmap progress` | Lines you and the team checked this week, your streak, and how much of today's AI code was understood at the end of each past week. `--json` for scripts. |
+| `grokmap config` | Show the settings; `grokmap config set pass_score 0.8` (or `decay_days`, `max_debt`) changes one in `.grokmap.toml`. |
 | `grokmap mcp` | Runs the MCP server over stdio (needs `grokmap[mcp]`). |
 
 ## In CI

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -17,6 +17,9 @@ import {
   TrendView,
   BranchView,
   DiffJson,
+  ProgressJson,
+  ProgressView,
+  progressView,
   StatusJson,
   availableAssistants,
   averageScore,
@@ -68,9 +71,26 @@ function git(args: string[], cwd: string): Promise<string> {
   );
 }
 
+interface SettingsView {
+  loading?: boolean;
+  error?: string;
+  source?: string | null;
+  passScore?: number;
+  decayDays?: number;
+  critical?: string[];
+  exclude?: string[];
+  depth: Depth;
+  codeOnly: boolean;
+  gutter: boolean;
+  model?: string;
+  models: { id: string; name: string }[];
+  command: string;
+}
+
 /** CLI arguments for a quiz scope: a path, "" for the whole repository, or "diff:<base>" for a branch. */
 function quizScopeArgs(scope: string): string[] {
   if (scope.startsWith("diff:")) return ["--diff", scope.slice(5)];
+  if (scope === "critical:") return ["--critical"];
   return scope ? [scope] : [];
 }
 
@@ -121,7 +141,10 @@ export interface ViewState {
   assistants: { id: string; name: string }[];
   trend?: TrendView;
   branch?: BranchView;
+  progress?: ProgressView;
   codeOnly: boolean;
+  refreshing?: boolean; // showing cached numbers while fresh ones load
+  settings?: SettingsView;
   install?: { phase: "running" | "failed"; message: string };
   error?: string;
   command: string;
@@ -332,7 +355,19 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       return;
     }
     const repo = { path: repoPath, name: path.basename(repoPath) };
-    this.set({ ...base, phase: this.state.dash && this.state.repo?.path === repoPath ? "ready" : "loading", repo });
+    const sameRepo = this.state.dash && this.state.repo?.path === repoPath;
+    if (!sameRepo) {
+      // show the last numbers for this repository at once, then refresh them
+      const cached = await this.readCache(repoPath);
+      if (cached) {
+        this.status = cached.status;
+        this.set({ ...base, repo, phase: "ready", dash: this.buildDash(), updated: cached.at, refreshing: true, trend: undefined, branch: undefined, progress: undefined });
+      } else {
+        this.set({ ...base, phase: "loading", repo, refreshing: false });
+      }
+    } else {
+      this.set({ ...base, repo, refreshing: true });
+    }
     try {
       const trend = run(["trend", "--json"], repoPath, undefined, 180_000)
         .then((t) => trendView(JSON.parse(t) as TrendJson))
@@ -340,11 +375,18 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       const branch = this.loadBranch(repoPath);
       const out = await run(["status", "--json"], repoPath, undefined, 180_000);
       this.status = JSON.parse(out) as StatusJson;
-      this.set({ phase: "ready", dash: this.buildDash(), error: undefined, install: undefined, updated: new Date().toISOString() });
+      const at = new Date().toISOString();
+      this.set({ phase: "ready", dash: this.buildDash(), error: undefined, install: undefined, updated: at, refreshing: false });
+      void this.writeCache(repoPath, this.status, at);
       void vscode.commands.executeCommand("setContext", "grokmap.cliReady", true);
+      const progress = run(["progress", "--json", "--weeks", "12"], repoPath, undefined, 180_000)
+        .then((p) => progressView(JSON.parse(p) as ProgressJson))
+        .catch(() => undefined);
       this.set({ trend: await trend, branch: await branch });
+      this.set({ progress: await progress });
       await this.followEditor();
     } catch (err) {
+      this.state.refreshing = false;
       if (isMissing(err)) this.set({ phase: "nocli", error: undefined });
       else {
         const text = errorText(err);
@@ -384,6 +426,129 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       return branchView(name, JSON.parse(out) as DiffJson);
     } catch {
       return undefined;
+    }
+  }
+
+  private cacheFile(repo: string): vscode.Uri | undefined {
+    const dir = this.context.globalStorageUri;
+    if (!dir) return undefined;
+    const key = createHash("sha256").update(path.resolve(repo)).digest("hex").slice(0, 24);
+    return vscode.Uri.joinPath(dir, "status", `${key}.json`);
+  }
+
+  private async readCache(repo: string): Promise<{ at: string; status: StatusJson } | undefined> {
+    const f = this.cacheFile(repo);
+    if (!f) return undefined;
+    try {
+      const data = JSON.parse(await fs.promises.readFile(f.fsPath, "utf8"));
+      return data?.status?.total ? data : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async writeCache(repo: string, status: StatusJson, at: string): Promise<void> {
+    const f = this.cacheFile(repo);
+    if (!f) return;
+    try {
+      await fs.promises.mkdir(path.dirname(f.fsPath), { recursive: true });
+      await fs.promises.writeFile(f.fsPath, JSON.stringify({ at, status }));
+    } catch {
+      // a cache is a nicety; never fail because of it
+    }
+  }
+
+  /** Mark a file or folder as a critical path for the whole team (asks first). */
+  private async markCritical(rel: string, remove: boolean): Promise<void> {
+    const repo = this.state.repo?.path;
+    if (!repo) return;
+    if (!remove) {
+      const ok = await vscode.window.showInformationMessage(
+        `Mark ${rel} as a critical path?`,
+        { modal: true, detail: "Critical paths are listed first and get their own quiz. It's added to critical in .grokmap.toml; commit that file so your team sees it too." },
+        "Mark critical",
+      );
+      if (ok !== "Mark critical") return;
+    }
+    try {
+      await run(["critical", ...(remove ? ["--remove"] : []), rel], repo);
+      await this.load();
+      if (this.state.settings) await this.openSettings();
+    } catch (err) {
+      void vscode.window.showErrorMessage(`Grok-map couldn't update the critical paths: ${errorText(err)}`);
+    }
+  }
+
+  /** Stop ignoring a path (from settings). */
+  private async unignore(glob: string): Promise<void> {
+    const repo = this.state.repo?.path;
+    if (!repo) return;
+    try {
+      await run(["ignore", "--remove", glob], repo);
+      await this.load();
+      await this.openSettings();
+    } catch (err) {
+      void vscode.window.showErrorMessage(`Grok-map couldn't update the ignored paths: ${errorText(err)}`);
+    }
+  }
+
+  async openSettings(): Promise<void> {
+    const repo = this.state.repo?.path;
+    const models = await this.models();
+    const preferred = this.context.globalState.get<string>("grokmap.model");
+    const local: SettingsView = {
+      loading: !!repo,
+      depth: this.context.globalState.get<Depth>("grokmap.depth", "quick"),
+      codeOnly: this.state.codeOnly,
+      gutter: config().get<boolean>("enabled", true),
+      model: (models.find((m) => m.id === preferred) ?? models[0])?.id,
+      models: models.map((m) => ({ id: m.id, name: m.name })),
+      command: this.command(),
+    };
+    this.set({ settings: { ...(this.state.settings ?? {}), ...local } });
+    if (!repo) return;
+    try {
+      const c = JSON.parse(await run(["config", "--json"], repo)) as {
+        source: string | null;
+        pass_score: number;
+        decay_days: number;
+        critical: string[];
+        exclude: string[];
+      };
+      this.set({
+        settings: { ...local, loading: false, source: c.source, passScore: c.pass_score, decayDays: c.decay_days, critical: c.critical, exclude: c.exclude },
+      });
+    } catch (err) {
+      this.set({ settings: { ...local, loading: false, error: errorText(err) } });
+    }
+  }
+
+  private async saveSetting(key: string, value: unknown): Promise<void> {
+    const repo = this.state.repo?.path;
+    try {
+      switch (key) {
+        case "pass_score":
+        case "decay_days":
+          if (!repo) return;
+          await run(["config", "set", key, String(value)], repo);
+          await this.load();
+          break;
+        case "depth":
+          await this.context.globalState.update("grokmap.depth", value === "thorough" ? "thorough" : "quick");
+          break;
+        case "codeOnly":
+          await this.setCodeOnly(!!value);
+          break;
+        case "gutter":
+          await config().update("enabled", !!value, vscode.ConfigurationTarget.Global);
+          break;
+        case "model":
+          await this.context.globalState.update("grokmap.model", String(value));
+          break;
+      }
+      await this.openSettings();
+    } catch (err) {
+      void vscode.window.showErrorMessage(`Grok-map couldn't save that setting: ${errorText(err)}`);
     }
   }
 
@@ -464,6 +629,24 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       case "codeOnly":
         await this.setCodeOnly(!!m.on);
         break;
+      case "critical":
+        await this.markCritical(String(m.path), !!m.remove);
+        break;
+      case "unignore":
+        await this.unignore(String(m.glob));
+        break;
+      case "settings":
+        await this.openSettings();
+        break;
+      case "closeSettings":
+        this.set({ settings: undefined });
+        break;
+      case "saveSetting":
+        await this.saveSetting(String(m.key), m.value);
+        break;
+      case "vscodeSettings":
+        await vscode.commands.executeCommand("workbench.action.openSettings", "grokmap");
+        break;
       case "ignore":
         await this.ignore(String(m.path), !!m.folder);
         break;
@@ -528,9 +711,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
         await vscode.env.clipboard.writeText(String(m.text));
         vscode.window.setStatusBarMessage("Copied", 2000);
         break;
-      case "settings":
-        await vscode.commands.executeCommand("workbench.action.openSettings", "grokmap");
-        break;
+
       case "openInEditor":
         this.openInEditor();
         break;
@@ -573,7 +754,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     this.cancel?.cancel();
     this.targets = [];
     const diffBase = scope.startsWith("diff:") ? scope.slice(5) : undefined;
-    const title = diffBase ? "This branch" : scope ? path.basename(scope) : "Code nobody has checked";
+    const title = diffBase ? "This branch" : scope === "critical:" ? "Critical paths" : scope ? path.basename(scope) : "Code nobody has checked";
     this.set({ quiz: { scope, title, phase: "loading", message: "Finding the code to quiz you on…" } });
     try {
       const args = ["quiz", ...quizScopeArgs(scope), "--format", "json", "--max-lines", "160"];
@@ -590,7 +771,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       this.setQuiz({
         phase: "start",
         message: undefined,
-        title: q.targets.length === 1 && !diffBase ? path.basename(q.targets[0].path) : title,
+        title: q.targets.length === 1 && !diffBase && scope !== "critical:" ? path.basename(q.targets[0].path) : title,
         lines: totalLines(q.targets),
         span: q.targets.length === 1 ? `lines ${rangesText(q.targets[0].ranges)}` : `${q.targets.length} files`,
         files: q.targets.map((t) => ({ path: t.path, span: rangesText(t.ranges), lines: Object.keys(t.lines).length, tools: t.tools.map(toolName) })),

@@ -32,7 +32,10 @@ function setup(models: unknown[]) {
   }
   const vscode = {
     Uri: {
-      joinPath: (_b: unknown, ...p: string[]) => ({ fsPath: p.join("/"), toString: () => p.join("/") }),
+      joinPath: (b: { fsPath?: string }, ...p: string[]) => {
+        const f = path.join(b?.fsPath ?? "", ...p);
+        return { fsPath: f, toString: () => f };
+      },
       file: (p: string) => ({ fsPath: p, scheme: "file" }),
       parse: (s: string) => ({ s }),
     },
@@ -79,6 +82,7 @@ function setup(models: unknown[]) {
   const view = { webview, visible: true, onDidDispose: () => ({ dispose() {} }), onDidChangeVisibility: () => ({ dispose() {} }) };
   const context = {
     extensionUri: {},
+    globalStorageUri: { fsPath: fs.mkdtempSync(path.join(os.tmpdir(), "grokmap-storage-")) },
     subscriptions: [],
     globalState: { get: (k: string, d?: unknown) => (global.has(k) ? global.get(k) : d), update: async (k: string, v: unknown) => void global.set(k, v) },
   };
@@ -233,6 +237,53 @@ test("panel: this branch, quiz before push, mark as reviewed, ignore", { skip: !
     t.send({ type: "ignore", path: dir, folder: true });
     await t.until((s) => s.dash && !s.dash.risky.some((f: { path: string }) => f.path.startsWith(dir + "/")), "the folder to drop out");
     assert.match(fs.readFileSync(path.join(t.repo, ".grokmap.toml"), "utf8"), new RegExp(`exclude = \\["${dir.replace(/[/.]/g, "\\$&")}/\\*\\*"\\]`));
+    assert.deepEqual(t.errors, []);
+  } finally {
+    t.restore();
+  }
+});
+
+test("panel: instant load from cache, progress, critical paths and settings", { skip: !source || !file }, async () => {
+  const t = setup([]);
+  try {
+    const { GrokmapPanel } = await import("../src/panel");
+    const first = new GrokmapPanel(t.context as never, async () => undefined);
+    first.resolveWebviewView(t.view as never);
+    const ready = await t.until((s) => s.phase === "ready" && !s.refreshing && !!s.progress, "the dashboard with progress");
+    assert.equal(ready.progress.points.length, 12);
+    assert.equal(ready.dash.critical, null);
+
+    // a second panel (a new VS Code window) shows the cached numbers at once, marked as refreshing
+    const second = new GrokmapPanel(t.context as never, async () => undefined);
+    second.resolveWebviewView(t.view as never);
+    const cached = await t.until((s) => s.refreshing === true && s.phase === "ready", "cached numbers");
+    assert.equal(cached.dash.ai, ready.dash.ai);
+    await t.until((s) => s.phase === "ready" && s.refreshing === false, "the refresh to finish");
+
+    // mark the file's folder as critical: asks first, then it shows up as critical
+    const dir = file!.split("/").slice(0, -1).join("/");
+    t.confirm.push("Mark critical");
+    t.send({ type: "critical", path: dir });
+    const crit = await t.until((s) => !!s.dash?.critical, "the critical paths card");
+    assert.ok(crit.dash.critical.files >= 1);
+    assert.ok(crit.dash.risky[0].critical, "critical files are listed first");
+
+    // a critical-only quiz
+    t.send({ type: "quiz", path: "critical:" });
+    const start = await t.until((s) => s.quiz?.phase === "start", "the critical quiz start screen");
+    assert.equal(start.quiz.title, "Critical paths");
+    assert.ok(start.quiz.files.every((f: { path: string }) => f.path.startsWith(dir + "/")));
+    t.send({ type: "closeQuiz" });
+
+    // settings: read, change the pass score, remove the critical path again
+    t.send({ type: "settings" });
+    const st = await t.until((s) => s.settings && !s.settings.loading, "settings");
+    assert.deepEqual(st.settings.critical, [`${dir}/**`]);
+    t.send({ type: "saveSetting", key: "pass_score", value: "0.8" });
+    await t.until((s) => s.settings?.passScore === 0.8, "the new pass score");
+    t.send({ type: "critical", path: `${dir}/**`, remove: true });
+    await t.until((s) => s.settings && !s.settings.loading && s.settings.critical?.length === 0 && !s.dash.critical, "the critical path to be removed");
+    assert.match(fs.readFileSync(path.join(t.repo, ".grokmap.toml"), "utf8"), /pass_score = 0\.8/);
     assert.deepEqual(t.errors, []);
   } finally {
     t.restore();

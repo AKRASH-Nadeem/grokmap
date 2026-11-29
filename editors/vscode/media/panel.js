@@ -15,6 +15,13 @@
   const rich = (s) => esc(s).replace(/`([^`\n]+)`/g, "<code>$1</code>");
   const fmt = (n) => Number(n || 0).toLocaleString("en-US");
   const pct = (n) => `${Math.round(Number(n || 0))}%`;
+  const ago = (iso) => {
+    const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (!(m >= 1)) return "just now";
+    if (m < 60) return `${m} min ago`;
+    const h = Math.round(m / 60);
+    return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
+  };
   const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? "" : "s"}`;
 
   const ICON = {
@@ -26,6 +33,8 @@
     open: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M4 1.5h5.5L13 5v9.5H4z"/><path d="M9.5 1.5V5H13"/></svg>',
     check: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8.5 3.2 3L13 4.5"/></svg>',
     copy: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>',
+    gear: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M6.9 1.5h2.2l.4 1.8 1.2.5 1.6-1 1.6 1.6-1 1.6.5 1.2 1.8.4v2.2l-1.8.4-.5 1.2 1 1.6-1.6 1.6-1.6-1-1.2.5-.4 1.8H6.9l-.4-1.8-1.2-.5-1.6 1-1.6-1.6 1-1.6-.5-1.2-1.8-.4V6.9l1.8-.4.5-1.2-1-1.6 1.6-1.6 1.6 1 1.2-.5z"/><circle cx="8" cy="8" r="2"/></svg>',
+    flame: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M8 14.5c2.8 0 4.5-1.9 4.5-4.4C12.5 6.9 9.5 5.6 9 1.5 6.8 3 6.3 5.2 6.5 6.6 5.6 6.1 5.2 5 5.2 4.3 3.9 5.6 3.5 7.6 3.5 10.1c0 2.5 1.7 4.4 4.5 4.4Z"/></svg>',
     eyeOff: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 2l12 12"/><path d="M6.6 3.6A6.9 6.9 0 0 1 8 3.5c3.6 0 6 4.5 6 4.5a11 11 0 0 1-1.8 2.3M4.1 4.9C2.8 6 2 8 2 8s2.4 4.5 6 4.5c1 0 1.9-.3 2.7-.7"/></svg>',
     eye: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8s2.4-4.5 6-4.5S14 8 14 8s-2.4 4.5-6 4.5S2 8 2 8Z"/><circle cx="8" cy="8" r="1.8"/></svg>',
     branch: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7c0 2.5-2 3-5 4"/></svg>',
@@ -85,7 +94,9 @@
       <div class="brand"><img src="${esc(LOGO)}" alt=""><span class="word">Grok-map</span>
         ${repo ? `<button class="repo-chip" data-act="switchRepo" title="${esc(repo.path)}: switch or close" aria-haspopup="menu">${ICON.repo}<span>${esc(repo.name)}</span><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg></button>` : ""}
       </div>
-      ${repo ? `<button class="icon-btn" data-act="refresh" title="Refresh" aria-label="Refresh">${ICON.refresh}</button>` : ""}
+      ${state && state.refreshing ? `<span class="fresh" title="Showing the last numbers while new ones load">refreshing…</span>` : ""}
+      ${repo ? `<button class="icon-btn${state && state.refreshing ? " spin" : ""}" data-act="refresh" title="Refresh${state && state.updated ? ` (updated ${esc(ago(state.updated))})` : ""}" aria-label="Refresh">${ICON.refresh}</button>` : ""}
+      <button class="icon-btn" data-act="settings" title="Settings" aria-label="Settings">${ICON.gear}</button>
       <button class="icon-btn" data-act="openInEditor" title="Open in an editor tab" aria-label="Open in an editor tab">${ICON.expand}</button>
     </div>`;
   }
@@ -119,7 +130,7 @@
       <button class="btn primary block" data-act="installCli">Install for me</button>
       <p class="note" style="margin-top:14px">Or run it yourself, then press <a data-act="refresh">Refresh</a>:</p>
       <div class="code"><span>pip install grokmap</span><button class="icon-btn" data-act="copy" data-text="pip install grokmap" title="Copy">${ICON.copy}</button></div>
-      <p class="note">Installed somewhere else? Set the path in <a data-act="settings">Grok-map settings</a>, or <a data-act="useUvx">run it with uvx</a>. Now using <span class="mono">${esc(state.command)}</span>.</p>
+      <p class="note">Installed somewhere else? Set the path in <a data-act="vscodeSettings">Grok-map settings</a>, or <a data-act="useUvx">run it with uvx</a>. Now using <span class="mono">${esc(state.command)}</span>.</p>
     </div>`;
   }
 
@@ -178,11 +189,12 @@
       const folder = view === "folders";
       const sub = folder ? `${f.dir ? esc(f.dir) + " · " : ""}${plural(f.files, "file")}` : esc(f.dir || "/");
       return `<div class="file has-actions" tabindex="0" data-act="${folder ? "quiz" : "openFile"}" data-path="${esc(f.path)}" title="${esc(f.path)}${folder ? "/" : ""}">
-        <div class="grow"><div class="name ellipsis">${folder ? `${ICON.folder} ` : ""}${esc(f.name)}${folder ? "/" : ""}</div><div class="dir ellipsis">${sub}</div></div>
+        <div class="grow"><div class="name ellipsis">${folder ? `${ICON.folder} ` : ""}${esc(f.name)}${folder ? "/" : ""}${f.critical ? ` <span class="ctag" title="Critical path">${ICON.flame}critical</span>` : ""}</div><div class="dir ellipsis">${sub}</div></div>
         <div class="count"><b>${fmt(f.open)}</b> / ${fmt(f.ai)}</div>
         <div class="actions">
           <button class="btn sm" data-act="quiz" data-path="${esc(f.path)}" title="Quiz me on ${folder ? "this folder" : "this file"}">${ICON.quiz} Quiz</button>
           <button class="btn sm ghost" data-act="review" data-path="${esc(f.path)}" title="I reviewed it (counts as half understood)" aria-label="Mark as reviewed">${ICON.eye}</button>
+          ${f.critical ? "" : `<button class="btn sm ghost" data-act="critical" data-path="${esc(f.path)}" title="Mark as a critical path: listed first, quizzed first" aria-label="Mark critical">${ICON.flame}</button>`}
           <button class="btn sm ghost" data-act="ignore" data-path="${esc(f.path)}" data-folder="${folder ? "1" : ""}" title="Ignore: leave it out of Grok-map" aria-label="Ignore">${ICON.eyeOff}</button>
         </div>
         ${stateBar(f, true)}
@@ -193,7 +205,7 @@
           <span class="tabs" role="tablist"><button role="tab" aria-selected="${view === "files"}" class="${view === "files" ? "on" : ""}" data-act="attn" data-view="files">Files</button><button role="tab" aria-selected="${view === "folders"}" class="${view === "folders" ? "on" : ""}" data-act="attn" data-view="folders">Folders</button></span></h3>
         <div class="files">${rows.map(rowHtml).join("")}</div>
         ${more ? `<div class="more">and ${plural(more, view === "folders" ? "more folder" : "more file")}</div>` : ""}
-        <div class="more">Hover a row: ${ICON.quiz} quiz · ${ICON.eye} reviewed · ${ICON.eyeOff} ignore</div></div>`
+        <div class="more">Hover a row: ${ICON.quiz} quiz · ${ICON.eye} reviewed · ${ICON.flame} critical · ${ICON.eyeOff} ignore</div></div>`
       : "";
     const people = `<div class="card fade-in"><h3>Who understands it</h3>${
       d.people.length
@@ -206,7 +218,7 @@
     const tools = d.tools.length
       ? `<div class="card fade-in"><h3>Written by</h3><div class="chips">${d.tools.map((t) => `<span class="chip">${esc(t.name)}<span class="n">${fmt(t.lines)}</span></span>`).join("")}</div></div>`
       : "";
-    return `${hero}${branchCard()}<div class="grid"><div>${breakdown}${activeCard()}${trendCard()}</div><div>${risky}${people}${tools}</div></div>`;
+    return `${hero}${branchCard()}<div class="grid"><div>${criticalCard()}${breakdown}${progressCard()}${activeCard()}${trendCard()}</div><div>${risky}${people}${tools}</div></div>`;
   }
 
   function trendCard() {
@@ -245,6 +257,59 @@
     </div>`;
   }
 
+  function progressCard() {
+    const p = state.progress;
+    if (!p) return "";
+    const pts = p.points;
+    const W = 300, H = 70, PADX = 6, PADY = 8;
+    const max = Math.max(10, ...pts.map((x) => x.pct));
+    const top = Math.min(100, Math.ceil(max / 10) * 10);
+    const xy = (i, v) => [PADX + (i * (W - 2 * PADX)) / Math.max(1, pts.length - 1), H - PADY - ((H - 2 * PADY) * v) / top];
+    const line = pts.map((x, i) => xy(i, x.pct).map((n) => n.toFixed(1)).join(",")).join(" ");
+    const area = `${xy(0, 0).join(",")} ${line} ${xy(pts.length - 1, 0).join(",")}`;
+    const [lx, ly] = xy(pts.length - 1, pts[pts.length - 1].pct);
+    const cols = pts
+      .map((x, i) => {
+        const [cx] = xy(i, x.pct);
+        const tip = `Week of ${x.label}: ${pct(x.pct)} of today's AI code understood (whole repository) · ${fmt(x.checked)} lines checked that week${x.me ? `, ${fmt(x.me)} by you` : ""}`;
+        return `<div class="pcol" style="left:${((100 * (cx - (W - 2 * PADX) / pts.length / 2)) / W).toFixed(2)}%;width:${(100 / pts.length).toFixed(2)}%" data-tip="${esc(tip)}" tabindex="0" aria-label="${esc(tip)}"></div>`;
+      })
+      .join("");
+    const change = p.change > 0 ? `<span class="up">▲ ${p.change} pts</span>` : p.change < 0 ? `<span class="down">▼ ${Math.abs(p.change)} pts</span>` : `<span class="muted">no change</span>`;
+    return `<div class="card fade-in">
+      <h3>Your progress${p.streak > 1 ? `<span class="aside">🔥 ${p.streak} weeks in a row</span>` : ""}</h3>
+      <div class="pstats">
+        <div><b>${fmt(p.me)}</b><span>lines you checked this week${p.meLastWeek ? ` · ${fmt(p.meLastWeek)} last week` : ""}</span></div>
+        <div><b>${fmt(p.team)}</b><span>by the team${p.teamPeople ? ` · ${plural(p.teamPeople, "person")}` : ""}</span></div>
+      </div>
+      <div class="pchart" role="img" aria-label="Share of today's AI-written code (whole repository) understood at the end of each of the last ${pts.length} weeks: from ${pct(pts[0].pct)} to ${pct(p.nowPct)}">
+        <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">
+          <line class="grid" x1="0" x2="${W}" y1="${H - PADY}" y2="${H - PADY}"/>
+          <polygon class="parea" points="${area}"/>
+          <polyline class="pline" points="${line}" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <span class="pdot" style="left:${((100 * lx) / W).toFixed(2)}%;top:${((100 * ly) / H).toFixed(2)}%"></span>
+        ${cols}
+      </div>
+      <div class="taxis"><span>${esc(pts[0].label)}</span><span>${change} since ${esc(pts[0].label)}</span></div>
+      <table class="sr-only"><caption>Understood share by week</caption><tr><th>Week</th><th>Understood</th><th>Lines checked</th></tr>${pts
+        .map((x) => `<tr><td>${esc(x.label)}</td><td>${x.pct}%</td><td>${x.checked}</td></tr>`)
+        .join("")}</table>
+      ${!p.me && !p.team ? `<div class="more">Nobody has checked any code this week yet. A quick quiz takes about two minutes.</div>` : ""}
+    </div>`;
+  }
+
+  function criticalCard() {
+    const c = state.dash && state.dash.critical;
+    if (!c) return "";
+    return `<div class="card critical fade-in">
+      <h3>${ICON.flame} Critical paths<span class="aside">${plural(c.files, "file")}</span></h3>
+      <div class="headline-sm">${c.ai ? (c.open ? `<b>${fmt(c.open)}</b> of ${plural(c.ai, "AI-written line")} not fully understood` : `All ${plural(c.ai, "AI-written line")} understood`) : "No AI-written code on the critical paths"}</div>
+      ${c.ai ? `<div style="margin-top:9px">${stateBar(c)}</div><div class="more">${pct(c.understoodPct)} understood</div>` : ""}
+      ${c.open ? `<button class="btn primary block" style="margin-top:11px" data-act="quiz" data-path="critical:">${ICON.quiz} Quiz me on critical code first</button>` : ""}
+    </div>`;
+  }
+
   function branchCard() {
     const b = state.branch;
     if (!b) return "";
@@ -273,6 +338,48 @@
       ${s.ai ? stateBar(s) : ""}
       ${s.ai ? `<div class="row" style="margin-top:11px"><button class="btn ${open ? "primary" : ""} grow" data-act="quiz" data-path="${esc(a.path)}">${ICON.quiz} ${open ? "Quiz me on this file" : "Quiz me again"}</button></div>` : ""}
     </div>`;
+  }
+
+  // ------------------------------------------------------------ settings
+
+  function settingsView() {
+    const st = state.settings;
+    const repo = state.repo;
+    const opt = (v, cur, label) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(label)}</option>`;
+    const list = (items, act, attr, empty) =>
+      items && items.length
+        ? `<div class="chips">${items.map((g) => `<span class="chip mono">${esc(g)}<button class="x" data-act="${act}" data-${attr}="${esc(g)}" title="Remove" aria-label="Remove ${esc(g)}">×</button></span>`).join("")}</div>`
+        : `<div class="more" style="margin-top:0">${empty}</div>`;
+    const repoPart = !repo
+      ? `<p class="muted small" style="margin:0">Pick a repository to change its settings.</p>`
+      : st.loading
+        ? `<div class="skel" style="height:90px"></div>`
+        : st.error
+          ? `<pre class="muted small">${esc(st.error)}</pre>`
+          : `<div class="srow"><div><b>Pass score</b><span>A quiz score at least this high counts as understood.</span></div>
+              <select data-setting="pass_score">${[0.5, 0.6, 0.7, 0.8, 0.9].map((v) => opt(v, st.passScore, `${Math.round(v * 100)}%`)).join("")}${[0.5, 0.6, 0.7, 0.8, 0.9].includes(st.passScore) ? "" : opt(st.passScore, st.passScore, `${Math.round(st.passScore * 100)}%`)}</select></div>
+            <div class="srow"><div><b>Understanding fades after</b><span>Then the code turns yellow until someone quizzes again.</span></div>
+              <select data-setting="decay_days">${[30, 90, 180, 365].map((v) => opt(v, st.decayDays, `${v} days`)).join("")}${[30, 90, 180, 365].includes(st.decayDays) ? "" : opt(st.decayDays, st.decayDays, `${st.decayDays} days`)}</select></div>
+            <div class="sblock"><b>${ICON.flame} Critical paths</b><span>Listed first, with their own quiz. Add one from a row in Needs attention.</span>${list(st.critical, "uncritical", "glob", "None yet.")}</div>
+            <div class="sblock"><b>${ICON.eyeOff} Ignored</b><span>Left out of Grok-map everywhere.</span>${list(st.exclude, "unignore", "glob", "Nothing ignored.")}</div>
+            <div class="more">Saved in <span class="mono">${esc(st.source || ".grokmap.toml")}</span>. Commit it so your team uses the same settings.</div>`;
+    return `<div class="quiz-head">
+        <button class="icon-btn" data-act="closeSettings" title="Back" aria-label="Back">${ICON.back}</button>
+        <div class="grow"><div class="t">Settings</div><div class="s">${repo ? esc(repo.name) : "&nbsp;"}</div></div>
+      </div>
+      <div class="card fade-in"><h3>This repository<span class="aside">shared with your team</span></h3>${repoPart}</div>
+      <div class="card fade-in"><h3>Just you<span class="aside">this computer</span></h3>
+        <div class="srow"><div><b>Quiz length</b><span>What the start screen picks first.</span></div>
+          <select data-setting="depth">${opt("quick", st.depth, "Quick · 3 questions")}${opt("thorough", st.depth, "Thorough · 4 to 6")}</select></div>
+        <div class="srow"><div><b>Code only</b><span>Leave tests, docs and data out of the numbers.</span></div>
+          <button class="toggle ${st.codeOnly ? "on" : ""}" role="switch" aria-checked="${!!st.codeOnly}" data-act="setToggle" data-key="codeOnly" data-on="${st.codeOnly ? "" : "1"}"><span class="knob"></span></button></div>
+        <div class="srow"><div><b>Gutter colours</b><span>Colour AI-written lines in the editor margin.</span></div>
+          <button class="toggle ${st.gutter ? "on" : ""}" role="switch" aria-checked="${!!st.gutter}" data-act="setToggle" data-key="gutter" data-on="${st.gutter ? "" : "1"}"><span class="knob"></span></button></div>
+        <div class="srow"><div><b>AI model for quizzes</b><span>${st.models.length ? "From the models VS Code has." : "No model in VS Code: quizzes go to your assistant."}</span></div>
+          ${st.models.length ? `<select data-setting="model">${st.models.map((m) => opt(m.id, st.model, m.name)).join("")}</select>` : ""}</div>
+        <div class="srow"><div><b>Command</b><span class="mono">${esc(st.command)}</span></div><button class="btn sm" data-act="vscodeSettings">Change</button></div>
+      </div>
+      <p class="note" style="text-align:center"><a data-act="link" data-url="https://github.com/Aadithya-kl/grokmap#readme">Documentation</a> · <a data-act="link" data-url="https://github.com/Aadithya-kl/grokmap/issues/new">Report a problem</a></p>`;
   }
 
   // ------------------------------------------------------------ quiz screens
@@ -455,7 +562,8 @@
       return;
     }
     let body;
-    if (state.quiz) body = quizView();
+    if (state.settings) body = settingsView();
+    else if (state.quiz) body = quizView();
     else if (state.phase === "norepo") body = noRepo();
     else if (state.phase === "nocli") body = noCli();
     else if (state.phase === "error") body = errorView();
@@ -477,6 +585,9 @@
       });
       if (focusAnswer || !ta.value) ta.focus();
     }
+    app.querySelectorAll("select[data-setting]").forEach((el) =>
+      el.addEventListener("change", () => send("saveSetting", { key: el.dataset.setting, value: el.value })),
+    );
     const sel = document.getElementById("model");
     if (sel) sel.addEventListener("change", () => send("pickModel", { id: sel.value }));
   }
@@ -535,6 +646,18 @@
       case "ignore":
         send("ignore", { path: el.dataset.path, folder: !!el.dataset.folder });
         return;
+      case "critical":
+        send("critical", { path: el.dataset.path });
+        return;
+      case "uncritical":
+        send("critical", { path: el.dataset.glob, remove: true });
+        return;
+      case "unignore":
+        send("unignore", { glob: el.dataset.glob });
+        return;
+      case "setToggle":
+        send("saveSetting", { key: el.dataset.key, value: !!el.dataset.on });
+        return;
       case "review":
         send("review", { path: el.dataset.path });
         return;
@@ -584,11 +707,11 @@
   };
   const hideTip = () => (tip.style.display = "none");
   app.addEventListener("mouseover", (e) => {
-    const el = e.target.closest(".tcol");
+    const el = e.target.closest(".tcol, .pcol");
     if (el) showTip(el);
     else hideTip();
   });
-  app.addEventListener("focusin", (e) => (e.target.classList && e.target.classList.contains("tcol") ? showTip(e.target) : hideTip()));
+  app.addEventListener("focusin", (e) => (e.target.classList && (e.target.classList.contains("tcol") || e.target.classList.contains("pcol")) ? showTip(e.target) : hideTip()));
   app.addEventListener("mouseleave", hideTip);
 
   window.addEventListener("message", (e) => {

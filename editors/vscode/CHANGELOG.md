@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.2
+
+- **Your progress**: lines you and the team checked this week, your streak, and the understood-% trend over 12 weeks.
+- **Critical paths**: their own card and quiz, listed first, and any file or folder can be marked critical.
+- **Settings** screen (⚙): pass score, fading time, critical and ignored paths for the repository, plus quiz length, code only, gutter colours and AI model for you.
+- **Instant loading**: the last numbers show at once while new ones load.
+
 ## 0.7.1
 
 - Security: `grokmap.command` can only be set in user settings, never by a repository's `.vscode/settings.json`, and the extension runs only in trusted workspaces. Commit authors in hovers are escaped; the panel opens only `https://` links.

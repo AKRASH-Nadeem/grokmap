@@ -20,11 +20,14 @@ export interface StatusJson {
   repo: string;
   head?: string;
   total: Stats;
+  critical?: Stats | null;
+  critical_files?: string[];
   files: Record<string, Stats>;
 }
 
 export interface RiskyFile {
   path: string;
+  critical?: boolean;
   name: string;
   dir: string;
   ai: number;
@@ -54,6 +57,7 @@ export interface Dashboard {
   riskyMore: number; // files with open lines beyond the ones listed
   folders: Folder[];
   foldersMore: number;
+  critical?: { files: number; ai: number; open: number; understood: number; fading: number; skimmed: number; unread: number; understoodPct: number } | null;
   codeOnly?: boolean;
   hiddenFiles?: number; // AI-touched files hidden by "code only"
   hiddenAi?: number;
@@ -108,8 +112,11 @@ export function riskyFiles(status: StatusJson, limit = 8): { list: RiskyFile[]; 
     });
   }
   // weight unread fully, skimmed and fading partly, the same way the debt score does
+  // critical paths come first, then the most unchecked (unread counts fully, skimmed and fading half)
+  const crit = new Set(status.critical_files ?? []);
+  for (const f of all) f.critical = crit.has(f.path);
   const weight = (f: RiskyFile) => f.unread + 0.5 * f.skimmed + 0.5 * f.fading;
-  all.sort((a, b) => weight(b) - weight(a) || b.ai - a.ai || a.path.localeCompare(b.path));
+  all.sort((a, b) => Number(!!b.critical) - Number(!!a.critical) || weight(b) - weight(a) || b.ai - a.ai || a.path.localeCompare(b.path));
   return { list: all.slice(0, limit), more: Math.max(0, all.length - limit) };
 }
 
@@ -162,11 +169,14 @@ export function codeOnly(status: StatusJson): { status: StatusJson; hiddenFiles:
       hiddenAi += s.ai;
     }
   }
-  return { status: { ...status, files, total: sumStats(Object.values(files)) }, hiddenFiles, hiddenAi };
+  const critical_files = (status.critical_files ?? []).filter((p) => p in files);
+  const critical = critical_files.length ? sumStats(critical_files.map((p) => files[p])) : null;
+  return { status: { ...status, files, total: sumStats(Object.values(files)), critical, critical_files }, hiddenFiles, hiddenAi };
 }
 
 export interface Folder {
   path: string;
+  critical?: boolean;
   name: string;
   dir: string;
   files: number;
@@ -196,6 +206,7 @@ export function folders(status: StatusJson, limit = 8): { list: Folder[]; more: 
     best = groups;
     if (groups.size >= 4) break;
   }
+  const critFiles = status.critical_files ?? [];
   const list: Folder[] = [...best.entries()].map(([p, files]) => {
     const t = sumStats(files);
     const slash = p.lastIndexOf("/");
@@ -203,6 +214,7 @@ export function folders(status: StatusJson, limit = 8): { list: Folder[]; more: 
       path: p,
       name: p.slice(slash + 1),
       dir: slash >= 0 ? p.slice(0, slash) : "",
+      critical: critFiles.some((c) => c.startsWith(p + "/")),
       files: files.length,
       ai: t.ai,
       open: openLines(t),
@@ -213,7 +225,7 @@ export function folders(status: StatusJson, limit = 8): { list: Folder[]; more: 
     };
   });
   const weight = (f: Folder) => f.unread + 0.5 * f.skimmed + 0.5 * f.fading;
-  list.sort((a, b) => weight(b) - weight(a) || a.path.localeCompare(b.path));
+  list.sort((a, b) => Number(!!b.critical) - Number(!!a.critical) || weight(b) - weight(a) || a.path.localeCompare(b.path));
   return { list: list.slice(0, limit), more: Math.max(0, list.length - limit), depth: Math.min(depth, 4) };
 }
 
@@ -293,6 +305,62 @@ export function dashboard(status: StatusJson, limit = 8): Dashboard {
     riskyMore: more,
     folders: f.list,
     foldersMore: f.more,
+    critical: status.critical
+      ? {
+          files: (status.critical_files ?? []).length,
+          ai: status.critical.ai,
+          open: openLines(status.critical),
+          understood: status.critical.understood,
+          fading: status.critical.fading,
+          skimmed: status.critical.skimmed,
+          unread: status.critical.unread,
+          understoodPct: pct(status.critical.understood, status.critical.ai),
+        }
+      : null,
+  };
+}
+
+// ---------------------------------------------------------------- progress
+
+/** What `grokmap progress --json` prints. */
+export interface ProgressJson {
+  me: string;
+  this_week: { start: string; lines: number; understood: number; people: number; me: { lines: number; understood: number; sessions: number } };
+  last_week: { lines: number; understood: number; people: number; me: { lines: number; understood: number; sessions: number } };
+  streak_weeks: number;
+  weeks: { start: string; checked: number; understood_lines: number; me: number; ai: number; understood: number; understood_pct: number }[];
+}
+
+export interface ProgressView {
+  me: number; // lines you checked this week
+  meUnderstood: number;
+  meLastWeek: number;
+  team: number;
+  teamPeople: number;
+  streak: number;
+  points: { label: string; pct: number; checked: number; me: number }[];
+  change: number; // understood % points since the first week shown
+  nowPct: number;
+}
+
+export function progressView(p: ProgressJson | undefined): ProgressView | undefined {
+  if (!p?.weeks?.length) return undefined;
+  const points = p.weeks.map((w) => {
+    const [, m, d] = w.start.split("-").map(Number);
+    return { label: `${MONTHS[(m || 1) - 1]} ${d}`, pct: w.understood_pct, checked: w.checked, me: w.me };
+  });
+  const first = points[0].pct;
+  const last = points[points.length - 1].pct;
+  return {
+    me: p.this_week.me.lines,
+    meUnderstood: p.this_week.me.understood,
+    meLastWeek: p.last_week.me.lines,
+    team: p.this_week.lines,
+    teamPeople: p.this_week.people,
+    streak: p.streak_weeks,
+    points,
+    change: Math.round((last - first) * 10) / 10,
+    nowPct: last,
   };
 }
 

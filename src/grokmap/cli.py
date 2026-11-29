@@ -64,6 +64,7 @@ def cmd_status(args) -> int:
             "head": scan.head,
             "total": res.total.to_dict(),
             "critical": res.critical.to_dict() if res.critical_files else None,
+            "critical_files": sorted(res.critical_files),
             "files": {p: s.to_dict() for p, s in sorted(res.files.items())},
         }
         print(json.dumps(out, indent=2))
@@ -226,6 +227,15 @@ def cmd_quiz(args) -> int:
     scan = None if diff_mode else scan_repo(root, cfg, progress=_progress)
     base = args.diff if args.diff and args.diff != "WORKTREE" else None
     paths = [p.replace("\\", "/").removeprefix("./") for p in args.paths]
+    if getattr(args, "critical", False):
+        if not cfg.critical:
+            print("grokmap quiz: no critical paths configured (grokmap critical PATH adds one)", file=sys.stderr)
+            return 1
+        crit = [p for p in scan.files if cfg.is_critical(p)]
+        paths = [p for p in crit if not paths or any(p == q or p.startswith(q.rstrip("/") + "/") for q in paths)]
+        if not paths:
+            print(render_json([], who, False) if args.format == "json" else "Nothing on the critical paths to quiz you on.")
+            return 0
     targets = build_targets(root, cfg, who, scan, paths, base, args.staged, diff_mode, include_human=args.include_human)
     targets, cut = truncate(targets, args.max_lines)
     print(render_json(targets, who, cut) if args.format == "json" else render_markdown(targets, who, cut, args.questions))
@@ -269,6 +279,86 @@ def cmd_who(args) -> int:
             print(f"  {person}: understands {n:,} of {agg.ai:,} AI lines ({100 * n / max(agg.ai, 1):.0f}%)")
     else:
         print("  Nobody has shown they understand the AI-written code here yet.")
+    return 0
+
+
+def cmd_critical(args) -> int:
+    from grokmap.config import edit_list
+
+    root = gitutil.repo_root(Path(args.repo).resolve())
+    globs = []
+    for raw in args.paths:
+        p = raw.replace("\\", "/").removeprefix("./").rstrip("/")
+        globs.append(f"{p}/**" if (root / p).is_dir() and not p.endswith("/**") else p)
+    try:
+        path, updated = edit_list(root, "critical", globs, remove=args.remove)
+    except ValueError as exc:
+        print(f"grokmap critical: {exc}", file=sys.stderr)
+        return 2
+    verb = "no longer critical" if args.remove else "marked critical"
+    print(
+        f"grokmap: {verb}: {', '.join(globs)} ({path.name} lists {len(updated)} critical pattern{'s' if len(updated) != 1 else ''})"
+    )
+    print(f"         commit {path.name} so your team sees it too")
+    return 0
+
+
+def cmd_config(args) -> int:
+    from grokmap.config import SETTABLE, config_source, set_value
+
+    root = gitutil.repo_root(Path(args.repo).resolve())
+    if args.action == "set":
+        if len(args.values) != 2:
+            print(f"usage: grokmap config set KEY VALUE   (KEY: {', '.join(SETTABLE)})", file=sys.stderr)
+            return 2
+        try:
+            path, value = set_value(root, args.values[0], args.values[1])
+        except ValueError as exc:
+            print(f"grokmap config: {exc}", file=sys.stderr)
+            return 2
+        print(f"grokmap: {args.values[0]} = {value} in {path.name}; commit it so your team uses it too")
+        return 0
+    cfg = load_config(root)
+    data = {
+        "source": config_source(root),
+        "pass_score": cfg.pass_score,
+        "decay_days": cfg.decay_days,
+        "max_debt": cfg.max_debt,
+        "include": cfg.include,
+        "exclude": cfg.exclude,
+        "critical": cfg.critical,
+        "ai_patterns": cfg.ai_patterns,
+    }
+    if args.json:
+        print(json.dumps(data, indent=2))
+        return 0
+    print(f"Grok-map settings for {root.name} (from {data['source'] or 'defaults'})")
+    for k in ("pass_score", "decay_days", "max_debt"):
+        print(f"  {k:<11} {data[k]}")
+    for k in ("critical", "exclude", "include"):
+        print(f"  {k:<11} {', '.join(data[k]) or '-'}")
+    return 0
+
+
+def cmd_progress(args) -> int:
+    from grokmap.progress import progress
+
+    root, cfg = _context(args)
+    scan = scan_repo(root, cfg, use_cache=not args.no_cache, progress=_progress)
+    me = args.who or gitutil.current_user(root)
+    data = progress(scan, load_ledger(root), cfg, me, weeks=args.weeks)
+    if args.json:
+        print(json.dumps(data, indent=2))
+        return 0
+    tw, lw = data["this_week"], data["last_week"]
+    print(f"Grok-map progress · {root.name} · {me}")
+    print(
+        f"  this week   you checked {tw['me']['lines']:,} lines ({tw['me']['understood']:,} understood); the team {tw['lines']:,}"
+    )
+    print(f"  last week   you checked {lw['me']['lines']:,} lines; the team {lw['lines']:,}")
+    if data["streak_weeks"]:
+        print(f"  streak      {data['streak_weeks']} week{'s' if data['streak_weeks'] != 1 else ''} in a row")
+    print("  understood  " + "  ".join(f"{w['start'][5:]} {w['understood_pct']:.0f}%" for w in data["weeks"][-6:]))
     return 0
 
 
@@ -431,6 +521,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--max-lines", type=int, default=200, help="cap the brief at this many lines (0 = no cap)")
     s.add_argument("--questions", type=int, default=3, help="minimum number of questions")
     s.add_argument("--include-human", action="store_true", help="also quiz on human-written code")
+    s.add_argument("--critical", action="store_true", help="only the critical paths from .grokmap.toml")
     s.add_argument("--who", help="person being quizzed (default: git user.email)")
     s.add_argument("--format", choices=("md", "json"), default="md")
     s.set_defaults(func=cmd_quiz)
@@ -447,6 +538,24 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("who", help="who understands the AI-written code in a file or folder")
     s.add_argument("path")
     s.set_defaults(func=cmd_who)
+
+    s = sub.add_parser("critical", help="mark files or folders as critical paths (adds them to critical in .grokmap.toml)")
+    s.add_argument("paths", nargs="+", help="files or folders, relative to the repository root, or globs")
+    s.add_argument("--remove", action="store_true", help="stop treating them as critical")
+    s.set_defaults(func=cmd_critical)
+
+    s = sub.add_parser("config", help="show the Grok-map settings, or change one: config set pass_score 0.8")
+    s.add_argument("action", nargs="?", choices=["show", "set"], default="show")
+    s.add_argument("values", nargs="*", help="for set: KEY VALUE")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_config)
+
+    s = sub.add_parser("progress", help="understanding recorded per week, yours and the team's, and the understood %% over time")
+    s.add_argument("--weeks", type=int, default=12)
+    s.add_argument("--who", help="whose progress (default: your git email)")
+    s.add_argument("--json", action="store_true")
+    s.add_argument("--no-cache", action="store_true")
+    s.set_defaults(func=cmd_progress)
 
     s = sub.add_parser("ignore", help="leave files or folders out of Grok-map (adds them to exclude in .grokmap.toml)")
     s.add_argument("paths", nargs="+", help="files or folders, relative to the repository root, or globs")
