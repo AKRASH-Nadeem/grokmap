@@ -251,7 +251,7 @@ test("panel: instant load from cache, progress, critical paths and settings", { 
     first.resolveWebviewView(t.view as never);
     const ready = await t.until((s) => s.phase === "ready" && !s.refreshing && !!s.progress, "the dashboard with progress");
     assert.equal(ready.progress.points.length, 12);
-    assert.equal(ready.dash.critical, null);
+    const criticalBefore = (JSON.parse(execFileSync(command.split(" ")[0], [...command.split(" ").slice(1), "config", "--json"], { cwd: t.repo, encoding: "utf8" })) as { critical: string[] }).critical;
 
     // a second panel (a new VS Code window) shows the cached numbers at once, marked as refreshing
     const second = new GrokmapPanel(t.context as never, async () => undefined);
@@ -261,7 +261,11 @@ test("panel: instant load from cache, progress, critical paths and settings", { 
     await t.until((s) => s.phase === "ready" && s.refreshing === false, "the refresh to finish");
 
     // mark the file's folder as critical: asks first, then it shows up as critical
+    // (the demo repository may already list it; start from a clean slate either way)
     const dir = file!.split("/").slice(0, -1).join("/");
+    for (const g of criticalBefore) execFileSync(command.split(" ")[0], [...command.split(" ").slice(1), "critical", "--remove", g], { cwd: t.repo });
+    t.send({ type: "refresh" });
+    await t.until((s) => s.phase === "ready" && !s.refreshing && !s.dash?.critical, "no critical paths");
     t.confirm.push("Mark critical");
     t.send({ type: "critical", path: dir });
     const crit = await t.until((s) => !!s.dash?.critical, "the critical paths card");
