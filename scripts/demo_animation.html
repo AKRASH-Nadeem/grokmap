@@ -5,7 +5,7 @@
   .top { display: flex; align-items: baseline; gap: 16px; margin-bottom: 24px; }
   .brand { font-size: 38px; font-weight: 800; letter-spacing: -1px; }
   .tag { font-size: 23px; color: #8b949e; }
-  .grid { display: grid; grid-template-columns: 820px 1fr; gap: 24px; height: 690px; }
+  .grid { display: grid; grid-template-columns: 780px 1fr; gap: 24px; height: 690px; }
   .pane { background: #161b22; border: 1px solid #30363d; border-radius: 14px; overflow: hidden; position: relative; }
   .bar { height: 40px; background: #1f2630; display: flex; align-items: center; gap: 9px; padding: 0 16px; border-bottom: 1px solid #30363d; }
   .dot { width: 12px; height: 12px; border-radius: 50%; }
@@ -22,15 +22,20 @@
   .ln { display: flex; white-space: pre; }
   .num { flex-shrink: 0; width: 46px; text-align: right; color: #6e7681; padding-right: 8px; }
   .gut { flex-shrink: 0; width: 5px; margin-right: 14px; transition: none; }
-  .txt { color: #c9d1d9; overflow: hidden; min-width: 0; }
+  .txt { color: #c9d1d9; min-width: 0; }
   .kw { color: #ff7b72; } .str { color: #a5d6ff; } .fn { color: #d2a8ff; }
   .status { position: absolute; bottom: 0; left: 0; right: 0; height: 32px; background: #1f2630; border-top: 1px solid #30363d; display: flex; justify-content: flex-end; align-items: center; padding: 0 16px; gap: 22px; font: 15px Inter, system-ui, sans-serif; color: #8b949e; }
   .pill { padding: 2px 10px; border-radius: 6px; font-weight: 600; }
-  .hover { position: absolute; left: 70px; top: 290px; width: 560px; background: #1f2630; border: 1px solid #3d444d; border-radius: 8px; padding: 14px 16px; font: 15.5px/1.5 Inter, system-ui, sans-serif; color: #c9d1d9; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .hover { position: absolute; left: 60px; top: 300px; width: 560px; background: #1f2630; border: 1px solid #3d444d; border-radius: 8px; padding: 14px 16px; font: 15.5px/1.5 Inter, system-ui, sans-serif; color: #c9d1d9; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   .hover b { color: #e6edf3; } .hover a { color: #58a6ff; text-decoration: none; }
   .hover code { font: 14px "JetBrains Mono", monospace; color: #e6edf3; }
   .foot { position: absolute; bottom: 28px; left: 48px; right: 48px; display: flex; justify-content: space-between; color: #8b949e; font-size: 20px; }
   .foot code { color: #e6edf3; background: #161b22; border: 1px solid #30363d; padding: 4px 12px; border-radius: 8px; font: 19px "JetBrains Mono", monospace; }
+  #outro { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: rgba(13,17,23,.92); opacity: 0; }
+  #outro .big { font-size: 64px; font-weight: 800; letter-spacing: -2px; }
+  #outro .sub { font-size: 28px; color: #8b949e; }
+  #outro code { font: 26px "JetBrains Mono", "DejaVu Sans Mono", monospace; color: #e6edf3; background: #161b22; border: 1px solid #30363d; padding: 10px 22px; border-radius: 10px; }
+  #outro .ok { font-size: 26px; }
 </style></head><body>
 <div class="top"><div class="brand">Grok-map</div><div class="tag">your coding agent checks who understands the code before it edits it</div></div>
 <div class="grid">
@@ -51,30 +56,32 @@
   </div>
 </div>
 <div class="foot"><span>MCP server · VS Code extension · CLI · GitHub Action · runs locally, no API keys</span><code>uvx grokmap-mcp</code></div>
+<div id="outro"><div class="big">Grok-map</div><div class="sub">Find the AI-written code nobody understands. Pay it down one quiz at a time.</div><div class="ok">✓ debt 0% · understood by you</div><code>pip install grokmap</code></div>
 <script>
+const K = (w) => `<span class="kw">${w}</span>`, F = (w) => `<span class="fn">${w}</span>`, S = (w) => `<span class="str">${w}</span>`;
 const CODE = [
-  [34, '    <span class="kw">def</span> <span class="fn">idempotency_key</span>(self, order_id, amount_cents):'],
-  [35, '        <span class="kw">return</span> hashlib.sha256(<span class="str">f"{order_id}:{amount_cents}"</span>.encode()).hexdigest()'],
-  [36, ''],
-  [37, '    @retry(attempts=<span class="str">3</span>, base_delay=<span class="str">0.4</span>, retry_on=(PaymentError,))'],
-  [38, '    <span class="kw">def</span> <span class="fn">charge</span>(self, order_id: str, amount_cents: int, token: str):'],
-  [39, '        <span class="kw">if</span> amount_cents &lt;= <span class="str">0</span>:'],
-  [40, '            <span class="kw">raise</span> PaymentError(<span class="str">"amount must be positive"</span>)'],
-  [41, '        body = json.dumps({<span class="str">"amount"</span>: amount_cents, <span class="str">"source"</span>: token})'],
-  [42, '        req = urllib.request.Request('],
-  [43, '            <span class="str">f"{self.base_url}/charges"</span>,'],
-  [44, '            data=body,'],
-  [45, '            method=<span class="str">"POST"</span>,'],
-  [46, '            headers={'],
-  [47, '                <span class="str">"Idempotency-Key"</span>: self.idempotency_key(order_id, amount_cents),'],
-  [48, '            },'],
-  [49, '        )'],
-  [50, '        started = time.monotonic()'],
-  [51, '        <span class="kw">try</span>:'],
-  [52, '            <span class="kw">with</span> urllib.request.urlopen(req, timeout=self.timeout) <span class="kw">as</span> resp:'],
-  [53, '                data = json.loads(resp.read())'],
-  [54, '        <span class="kw">except</span> urllib.error.HTTPError <span class="kw">as</span> exc:'],
-  [55, '            payload = json.loads(exc.read() <span class="kw">or</span> b<span class="str">"{}"</span>)'],
+  [34, `    ${K("def")} ${F("idempotency_key")}(self, order_id, amount_cents):`],
+  [35, `        raw = ${S('f"{order_id}:{amount_cents}"')}`],
+  [36, `        ${K("return")} hashlib.sha256(raw.encode()).hexdigest()`],
+  [37, ``],
+  [38, `    @retry(attempts=${S("3")}, base_delay=${S("0.4")})`],
+  [39, `    ${K("def")} ${F("charge")}(self, order_id, amount_cents, token):`],
+  [40, `        ${K("if")} amount_cents &lt;= ${S("0")}:`],
+  [41, `            ${K("raise")} PaymentError(${S('"amount must be positive"')})`],
+  [42, `        body = json.dumps(`],
+  [43, `            {${S('"amount"')}: amount_cents, ${S('"source"')}: token}`],
+  [44, `        )`],
+  [45, `        key = self.idempotency_key(order_id, amount_cents)`],
+  [46, `        req = urllib.request.Request(`],
+  [47, `            ${S('f"{self.base_url}/charges"')},`],
+  [48, `            data=body,`],
+  [49, `            method=${S('"POST"')},`],
+  [50, `            headers={${S('"Idempotency-Key"')}: key},`],
+  [51, `        )`],
+  [52, `        ${K("try")}:`],
+  [53, `            ${K("with")} urllib.request.urlopen(req) ${K("as")} resp:`],
+  [54, `                ${K("return")} json.loads(resp.read())`],
+  [55, `        ${K("except")} urllib.error.HTTPError ${K("as")} exc:`],
 ];
 const RED = "#e5534b", GREEN = "#3fb950";
 function type(text, t0, t, cps = 38) { const n = Math.max(0, Math.floor((t - t0) * cps)); return text.slice(0, n); }
@@ -115,6 +122,16 @@ function render(t) {
   if (t < 12.6) { st.textContent = "⚠ Grok-map 52%"; st.style.cssText = "background:#3d1d1d;color:#ff7b72"; }
   else { st.textContent = "✓ Grok-map 0%"; st.style.cssText = "background:#12261a;color:#7ee787"; }
 }
-render(0);
+
+// The ending: hold on the result, fade in a closing card, then fade the card away over the
+// opening frame, so the GIF loops back to the start without a jump.
+const OUTRO_AT = 15.0, LOOP_AT = 18.2, FADE = 0.6, END = LOOP_AT + FADE;
+const clamp = (x) => Math.max(0, Math.min(1, x));
+function frame(t) {
+  render(t >= LOOP_AT ? 0 : t);
+  const fadeIn = clamp((t - OUTRO_AT) / FADE), fadeOut = clamp((t - LOOP_AT) / FADE);
+  document.getElementById("outro").style.opacity = t >= LOOP_AT ? 1 - fadeOut : fadeIn;
+}
+frame(0);
 </script>
 </body></html>
