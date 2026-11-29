@@ -402,3 +402,8 @@ code {
 .chip .x { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 0 0 2px; }
 .chip .x:hover { color: var(--unread); }
 @media (max-width: 440px) { .fresh { display: none; } }
+.card.update { border-color: color-mix(in srgb, var(--fading) 45%, var(--line-soft)); }
+/* long unbroken text (errors, paths, commands) wraps inside its card instead of running off it */
+pre { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-width: 100%; margin: 0; }
+.card { min-width: 0; overflow-wrap: anywhere; }
+.chip.mono { max-width: 100%; overflow-wrap: anywhere; }

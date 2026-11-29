@@ -218,7 +218,7 @@
     const tools = d.tools.length
       ? `<div class="card fade-in"><h3>Written by</h3><div class="chips">${d.tools.map((t) => `<span class="chip">${esc(t.name)}<span class="n">${fmt(t.lines)}</span></span>`).join("")}</div></div>`
       : "";
-    return `${hero}${branchCard()}<div class="grid"><div>${criticalCard()}${breakdown}${progressCard()}${activeCard()}${trendCard()}</div><div>${risky}${people}${tools}</div></div>`;
+    return `${updateBanner()}${hero}${branchCard()}<div class="grid"><div>${criticalCard()}${breakdown}${progressCard()}${activeCard()}${trendCard()}</div><div>${risky}${people}${tools}</div></div>`;
   }
 
   function trendCard() {
@@ -254,6 +254,26 @@
       <table class="sr-only"><caption>Lines added per ${unit}</caption><tr><th>${unit}</th><th>AI</th><th>People</th></tr>${t.periods
         .map((p) => `<tr><td>${esc(p.label)}</td><td>${p.ai}</td><td>${p.human}</td></tr>`)
         .join("")}</table>
+    </div>`;
+  }
+
+  function updateBanner() {
+    const o = state.cliOutdated;
+    if (!o) return "";
+    const inst = state.install;
+    if (inst && inst.phase === "running") {
+      return `<div class="card thinking fade-in"><div class="orb"></div><div><div style="font-weight:600">${esc(inst.message)}</div><div class="muted small">Updating the Grok-map tool</div></div></div>`;
+    }
+    return `<div class="card update fade-in">
+      <div class="row" style="align-items:flex-start">
+        <div class="grow"><div style="font-weight:600">Update the Grok-map tool</div>
+        <div class="muted small">You have ${esc(o.have)}; this extension needs ${esc(o.need)} or newer for progress, critical paths and settings.</div></div>
+      </div>
+      ${inst && inst.phase === "failed" ? `<div class="more" style="color:var(--fg)">${esc(inst.message)} <a data-act="showLog">Show details</a></div>` : ""}
+      <div class="row" style="margin-top:10px">
+        <button class="btn primary grow" data-act="installCli">Update now</button>
+        <button class="btn" data-act="copy" data-text="pip install -U grokmap grokmap-mcp" title="Copy the command">${ICON.copy} Copy command</button>
+      </div>
     </div>`;
   }
 
@@ -354,8 +374,10 @@
       ? `<p class="muted small" style="margin:0">Pick a repository to change its settings.</p>`
       : st.loading
         ? `<div class="skel" style="height:90px"></div>`
-        : st.error
-          ? `<pre class="muted small">${esc(st.error)}</pre>`
+        : st.outdated
+          ? `<p class="muted small" style="margin:0 0 10px">These settings need a newer Grok-map tool.</p>${updateBanner() || `<button class="btn primary" data-act="installCli">Update the Grok-map tool</button>`}`
+          : st.error
+            ? `<pre class="muted small">${esc(st.error)}</pre>`
           : `<div class="srow"><div><b>Pass score</b><span>A quiz score at least this high counts as understood.</span></div>
               <select data-setting="pass_score">${[0.5, 0.6, 0.7, 0.8, 0.9].map((v) => opt(v, st.passScore, `${Math.round(v * 100)}%`)).join("")}${[0.5, 0.6, 0.7, 0.8, 0.9].includes(st.passScore) ? "" : opt(st.passScore, st.passScore, `${Math.round(st.passScore * 100)}%`)}</select></div>
             <div class="srow"><div><b>Understanding fades after</b><span>Then the code turns yellow until someone quizzes again.</span></div>

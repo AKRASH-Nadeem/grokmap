@@ -659,3 +659,28 @@ export function handoffPrompt(brief: string): string {
     brief.trim(),
   ].join("\n");
 }
+
+// ---------------------------------------------------------------- tool version
+
+/** The oldest grokmap command-line tool this extension works fully with. */
+export const MIN_CLI = "0.7.2";
+
+/** "grokmap 0.7.1" (or "0.7.1") as [0, 7, 1]; undefined if it isn't a version. */
+export function parseVersion(text: string): number[] | undefined {
+  const m = /(\d+)\.(\d+)\.(\d+)/.exec(text ?? "");
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : undefined;
+}
+
+/** True when `have` is older than `need`. Unknown versions are not treated as outdated. */
+export function isOlder(have: string, need: string = MIN_CLI): boolean {
+  const a = parseVersion(have);
+  const b = parseVersion(need);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i];
+  return false;
+}
+
+/** An error from an older tool that doesn't know a newer command. */
+export function isUnknownCommand(stderr: string): boolean {
+  return /invalid choice: '(config|progress|critical|ignore|lines|hook)'/.test(stderr ?? "");
+}

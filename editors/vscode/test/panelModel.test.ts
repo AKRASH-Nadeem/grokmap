@@ -9,6 +9,8 @@ import {
   codeOnly,
   fileKind,
   folders,
+  isOlder,
+  isUnknownCommand,
   pickBase,
   progressView,
   commitMessage,
@@ -351,4 +353,15 @@ test("progress view: labels, this week, and the change since the first week", ()
   assert.equal(v.change, 30);
   assert.equal(v.streak, 2);
   assert.equal(progressView(undefined), undefined);
+});
+
+test("tool version: older ones are flagged, unknown ones aren't", () => {
+  assert.ok(isOlder("grokmap 0.7.1", "0.7.2"));
+  assert.ok(isOlder("0.6.9", "0.7.2"));
+  assert.ok(!isOlder("grokmap 0.7.2", "0.7.2"));
+  assert.ok(!isOlder("grokmap 0.10.0", "0.7.2"));
+  assert.ok(!isOlder("grokmap 1.0.0", "0.7.2"));
+  assert.ok(!isOlder("garbage", "0.7.2"));
+  assert.ok(isUnknownCommand("grokmap: error: argument cmd: invalid choice: 'config' (choose from status, report)"));
+  assert.ok(!isUnknownCommand("grokmap: error: not a git repository"));
 });

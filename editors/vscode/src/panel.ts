@@ -17,8 +17,11 @@ import {
   TrendView,
   BranchView,
   DiffJson,
+  MIN_CLI,
   ProgressJson,
   ProgressView,
+  isOlder,
+  isUnknownCommand,
   progressView,
   StatusJson,
   availableAssistants,
@@ -73,6 +76,7 @@ function git(args: string[], cwd: string): Promise<string> {
 
 interface SettingsView {
   loading?: boolean;
+  outdated?: boolean;
   error?: string;
   source?: string | null;
   passScore?: number;
@@ -144,6 +148,7 @@ export interface ViewState {
   progress?: ProgressView;
   codeOnly: boolean;
   refreshing?: boolean; // showing cached numbers while fresh ones load
+  cliOutdated?: { have: string; need: string }; // the grokmap tool is older than this extension needs
   settings?: SettingsView;
   install?: { phase: "running" | "failed"; message: string };
   error?: string;
@@ -378,6 +383,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       const at = new Date().toISOString();
       this.set({ phase: "ready", dash: this.buildDash(), error: undefined, install: undefined, updated: at, refreshing: false });
       void this.writeCache(repoPath, this.status, at);
+      void this.checkCliVersion(repoPath);
       void vscode.commands.executeCommand("setContext", "grokmap.cliReady", true);
       const progress = run(["progress", "--json", "--weeks", "12"], repoPath, undefined, 180_000)
         .then((p) => progressView(JSON.parse(p) as ProgressJson))
@@ -426,6 +432,16 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       return branchView(name, JSON.parse(out) as DiffJson);
     } catch {
       return undefined;
+    }
+  }
+
+  /** Note when the grokmap tool is older than this extension needs, so the panel can offer an update. */
+  private async checkCliVersion(repo: string): Promise<void> {
+    try {
+      const have = (await run(["--version"], repo, undefined, 30_000)).trim();
+      this.set({ cliOutdated: isOlder(have, MIN_CLI) ? { have: have.replace(/^grokmap\s*/, ""), need: MIN_CLI } : undefined });
+    } catch {
+      // leave it; a missing tool is handled by the setup card
     }
   }
 
@@ -519,7 +535,11 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
         settings: { ...local, loading: false, source: c.source, passScore: c.pass_score, decayDays: c.decay_days, critical: c.critical, exclude: c.exclude },
       });
     } catch (err) {
-      this.set({ settings: { ...local, loading: false, error: errorText(err) } });
+      const text = errorText(err);
+      if (isUnknownCommand(text)) {
+        await this.checkCliVersion(repo);
+        this.set({ settings: { ...local, loading: false, outdated: true } });
+      } else this.set({ settings: { ...local, loading: false, error: text } });
     }
   }
 
@@ -1000,14 +1020,25 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       return;
     }
     step("Checking it runs…");
+    // prefer a command that runs a new enough version: an old system-wide install can shadow
+    // the fresh one on PATH, while `python -m grokmap` picks the user install
+    let fallback: string | undefined;
     for (const c of [...new Set(candidates)]) {
       const [exe, ...pre] = c.split(" ");
-      if ((await tryRun(exe, [...pre, "--version"], 120_000)).ok) {
-        if (c !== this.command()) await config().update("command", c, vscode.ConfigurationTarget.Global);
-        this.set({ install: undefined });
-        await this.load();
-        return;
-      }
+      const r = await tryRun(exe, [...pre, "--version"], 120_000);
+      if (!r.ok) continue;
+      fallback ??= c;
+      if (isOlder(r.out, MIN_CLI)) continue;
+      if (c !== this.command()) await config().update("command", c, vscode.ConfigurationTarget.Global);
+      this.set({ install: undefined, cliOutdated: undefined });
+      await this.load();
+      return;
+    }
+    if (fallback) {
+      if (fallback !== this.command()) await config().update("command", fallback, vscode.ConfigurationTarget.Global);
+      this.set({ install: { phase: "failed", message: `Updated, but the command VS Code finds is still older than ${MIN_CLI}. Restart VS Code, or set Grok-map: Command in settings.` } });
+      await this.load();
+      return;
     }
     this.set({
       install: {
