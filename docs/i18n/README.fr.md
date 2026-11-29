@@ -7,7 +7,7 @@
 **Trouvez le code écrit par l’IA que personne dans votre équipe ne comprend, et remboursez cette dette un court quiz à la fois.**
 
 [![PyPI](https://img.shields.io/pypi/v/grokmap-mcp?label=pypi&color=blue)](https://pypi.org/project/grokmap-mcp/)
-[![VS Code](https://img.shields.io/visual-studio-marketplace/v/aadithya-kl.grokmap?label=VS%20Code&logo=visualstudiocode&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
+[![VS Code](https://vsmarketplacebadges.dev/version-short/aadithya-kl.grokmap.svg?label=VS%20Code&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.Aadithya--kl%2Fgrokmap-6e56cf)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Aadithya-kl/grokmap)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)

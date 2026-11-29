@@ -8,7 +8,7 @@
 
 [![ci](https://github.com/Aadithya-kl/grokmap/actions/workflows/ci.yml/badge.svg)](https://github.com/Aadithya-kl/grokmap/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/grokmap-mcp?label=pypi&color=blue)](https://pypi.org/project/grokmap-mcp/)
-[![VS Code](https://img.shields.io/visual-studio-marketplace/v/aadithya-kl.grokmap?label=VS%20Code&logo=visualstudiocode&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
+[![VS Code](https://vsmarketplacebadges.dev/version-short/aadithya-kl.grokmap.svg?label=VS%20Code&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.Aadithya--kl%2Fgrokmap-6e56cf)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Aadithya-kl/grokmap)
 [![Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap/badges/score.svg?v=0.3.1)](https://glama.ai/mcp/servers/Aadithya-kl/grokmap)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/aadithya-kl/grokmap)
@@ -179,8 +179,8 @@ The [Grok-map extension](editors/vscode) adds a **Grok-map panel** to the sideba
 
 In the editor margin, every AI-written line is coloured: **red** where nobody has checked it, **orange** where it was only skimmed, **yellow** where understanding is fading, **green** where someone has shown they understand it. Hover a block to see which agent wrote it, in which commit, and who understands it. The status bar shows the file's debt. It follows your edits as you type, and works in VS Code, Cursor, Windsurf and VSCodium.
 
-[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/aadithya-kl.grokmap?label=VS%20Code%20Marketplace&logo=visualstudiocode&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
-[![Installs](https://img.shields.io/visual-studio-marketplace/i/aadithya-kl.grokmap?label=installs&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
+[![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/aadithya-kl.grokmap.svg?label=VS%20Code%20Marketplace&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
+[![Installs](https://vsmarketplacebadges.dev/installs-short/aadithya-kl.grokmap.svg?label=installs&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
 
 Search **Grok-map** in the Extensions panel and click **Install**, or run `code --install-extension aadithya-kl.grokmap`. It needs the CLI on your PATH (`pip install grokmap`), or set `grokmap.command` to `uvx grokmap`. Cursor, Windsurf and VSCodium: the extension is on its way to Open VSX; until then, install the `.vsix` from the [latest release](https://github.com/Aadithya-kl/grokmap/releases/latest) (Extensions → ⋯ → Install from VSIX).
 
