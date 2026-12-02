@@ -17,6 +17,20 @@ def badge_color(debt_pct: float, ai_lines: int) -> str:
     return "#c62828"
 
 
+def render_endpoint(debt_pct: float, ai_lines: int, label: str = "comprehension debt") -> str:
+    """The same badge as a shields.io endpoint JSON (https://shields.io/badges/endpoint-badge)."""
+    import json
+
+    return json.dumps(
+        {
+            "schemaVersion": 1,
+            "label": label,
+            "message": "no AI code" if ai_lines == 0 else f"{debt_pct:.0f}%",
+            "color": badge_color(debt_pct, ai_lines).lstrip("#"),
+        }
+    )
+
+
 def _width(text: str) -> int:
     # approximate Verdana 11px advance widths, good enough for a badge
     wide = sum(1 for c in text if c in "mwMW%@")

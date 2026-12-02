@@ -13,7 +13,7 @@ import webbrowser
 from pathlib import Path
 
 from grokmap import __version__, gitutil, prdiff, trend
-from grokmap.badge import render_badge
+from grokmap.badge import render_badge, render_endpoint
 from grokmap.config import DEFAULT_TOML, ConfigError, load_config
 from grokmap.fsutil import UnsafePathError, safe_append, safe_write
 from grokmap.ledger import METHODS, ledger_path, load_ledger
@@ -116,6 +116,9 @@ def cmd_status(args) -> int:
     root, cfg = _context(args)
     scan, res = _analyze(root, cfg, args.no_cache)
     if args.json:
+        from grokmap import owners
+
+        owner_rules = owners.rules(root, cfg)
         out = {
             "repo": root.name,
             "head": scan.head,
@@ -125,7 +128,10 @@ def cmd_status(args) -> int:
             **({"shallow": True, "warning": SHALLOW_WARNING} if scan.shallow else {}),
             "excluded_files": scan.excluded,
             "skipped_files": len(scan.skipped),
-            "files": {p: s.to_dict() for p, s in sorted(res.files.items())},
+            "files": {
+                p: {**s.to_dict(), **({"owners": owners.owners_for(p, owner_rules)} if owner_rules else {})}
+                for p, s in sorted(res.files.items())
+            },
         }
         print(json.dumps({"schema_version": SCHEMA_VERSION, **out}, indent=2))
         return 0
@@ -281,6 +287,13 @@ def cmd_diff(args) -> int:
                 print(f"Quiz yourself: grokmap quiz --diff {args.base}")
     if args.max_unread is not None and delta.unread > args.max_unread:
         return 1
+    if args.max_unread_critical is not None and delta.critical_unread > args.max_unread_critical:
+        if not (args.json or args.markdown):
+            print(
+                f"grokmap diff: {delta.critical_unread:,} unchecked AI-written line{prdiff._s(delta.critical_unread)} on critical paths "
+                f"(limit {args.max_unread_critical})."
+            )
+        return 1
     return 0
 
 
@@ -289,9 +302,13 @@ def cmd_badge(args) -> int:
     if _refuse_shallow(args, root, "badge"):
         return 2
     _, res = _analyze(root, cfg, args.no_cache)
-    svg = render_badge(res.total.debt_pct, res.total.ai, args.label)
-    out = Path(args.output) if args.output else root / "grokmap-badge.svg"
-    safe_write(out, svg, None if args.output else root)
+    if args.json:
+        text = render_endpoint(res.total.debt_pct, res.total.ai, args.label) + "\n"
+        out = Path(args.output) if args.output else root / "grokmap-badge.json"
+    else:
+        text = render_badge(res.total.debt_pct, res.total.ai, args.label)
+        out = Path(args.output) if args.output else root / "grokmap-badge.svg"
+    safe_write(out, text, None if args.output else root)
     print(f"grokmap: wrote {out} ({res.total.debt_pct:.0f}% comprehension debt)")
     return 0
 
@@ -353,7 +370,7 @@ def cmd_quiz(args) -> int:
     if args.format == "json":
         print(render_json(targets, who, cut, empty))
     else:
-        print(render_markdown(targets, who, cut, args.questions, empty))
+        print(render_markdown(targets, who, cut, args.questions, empty, args.level))
     return 0
 
 
@@ -439,6 +456,12 @@ def cmd_who(args) -> int:
             print(f"  {person}: understands {n:,} of {agg.ai:,} AI lines ({100 * n / max(agg.ai, 1):.0f}%)")
     else:
         print("  Nobody has shown they understand the AI-written code here yet.")
+    from grokmap import owners
+
+    owned_by = owners.owners_of(matches, owners.rules(root, cfg))
+    if owned_by:
+        marks = [f"{o} ({'checked' if owners.checked(o, dict(agg.people)) else 'not checked yet'})" for o in owned_by]
+        print(f"  Owners: {', '.join(marks)}")
     return 0
 
 
@@ -591,11 +614,22 @@ def cmd_lines(args) -> int:
 def cmd_hook(args) -> int:
     from grokmap import hook
 
+    if args.action == "trailer":  # called by git: prepare-commit-msg <file> [<source>]
+        import os
+
+        try:
+            hook.add_trailer(Path(args.remote), args.url or "", dict(os.environ))
+        except OSError as exc:  # never break a commit because of grokmap itself
+            print(f"grokmap hook: skipped ({exc})", file=sys.stderr)
+        return 0
     root, cfg = _context(args)
     if args.action == "install":
-        ok, msg = hook.install(root, block=args.block, force=args.force, global_hooks=args.global_hooks)
+        if args.trailer:
+            ok, msg = hook.install_trailer(root, args.force, global_hooks=args.global_hooks)
+        else:
+            ok, msg = hook.install(root, block=args.block, force=args.force, global_hooks=args.global_hooks)
     elif args.action == "uninstall":
-        ok, msg = hook.uninstall(root)
+        ok, msg = hook.uninstall_trailer(root) if args.trailer else hook.uninstall(root)
     else:  # run: called by git with <remote-name> <remote-url> and ref updates on stdin
         return hook.run(root, cfg, args.remote, sys.stdin.read(), args.block)
     print(msg, file=sys.stdout if ok else sys.stderr)
@@ -621,7 +655,32 @@ def cmd_init(args) -> int:
     if line not in existing:
         safe_write(ga, existing + ("" if existing.endswith("\n") or not existing else "\n") + line + "\n", root)
         print("grokmap: added union merge for the ledger to .gitattributes")
+    if args.ci:
+        from grokmap.workflow import write_workflow
+
+        path, wrote = write_workflow(root, force=args.force)
+        if wrote:
+            print(f"grokmap: wrote {path.relative_to(root).as_posix()} (PR comments, a README badge and a weekly digest)")
+        else:
+            print(f"grokmap: {path.relative_to(root).as_posix()} already exists, left it alone (--force replaces it)")
     print("grokmap: ready. Next: `grokmap status`, then install the agent skill (see README).")
+    return 0
+
+
+def cmd_tour(args) -> int:
+    from grokmap import tour
+
+    root, cfg = _context(args)
+    print(tour.run(root, cfg, progress=_progress, color=_c))
+    return 0
+
+
+def cmd_digest(args) -> int:
+    from grokmap import digest
+
+    root, cfg = _context(args)
+    data = digest.compute(root, cfg, args.days)
+    print(json.dumps(data, indent=2) if args.json else digest.render_markdown(data))
     return 0
 
 
@@ -663,6 +722,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = p.add_subparsers(dest="cmd", required=True)
 
+    s = sub.add_parser("tour", help="a first look at any repository: no setup, writes nothing")
+    s.set_defaults(func=cmd_tour)
+
     s = sub.add_parser("status", help="summary of comprehension debt and the riskiest files")
     s.add_argument("--top", type=int, default=10)
     s.add_argument("--json", action="store_true", help="machine-readable output")
@@ -695,14 +757,21 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--json", action="store_true")
     s.add_argument("--max-unread", type=int, help="exit 1 when more AI lines than this are unchecked")
     s.add_argument("--allow-shallow", action="store_true", help="decide even on a shallow clone (numbers will be incomplete)")
+    s.add_argument("--max-unread-critical", type=int, help="exit 1 when more AI lines than this are unchecked on critical paths")
     s.set_defaults(func=cmd_diff)
 
     s = sub.add_parser("badge", help="write an SVG README badge")
     s.add_argument("-o", "--output")
     s.add_argument("--label", default="comprehension debt")
+    s.add_argument("--json", action="store_true", help="write a shields.io endpoint JSON instead of an SVG")
     s.add_argument("--no-cache", action="store_true")
     s.add_argument("--allow-shallow", action="store_true", help="decide even on a shallow clone (numbers will be incomplete)")
     s.set_defaults(func=cmd_badge)
+
+    s = sub.add_parser("digest", help="what changed this week: new AI code, what the team checked, what's still unchecked")
+    s.add_argument("--days", type=int, default=7, help="length of the period (default: 7)")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_digest)
 
     s = sub.add_parser("check", help="exit 1 when debt is above the limit (for CI)")
     s.add_argument("--max-debt", type=float, help="limit in percent (default: max_debt from config, 40)")
@@ -718,6 +787,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--diff", metavar="REV", help="quiz on what changed since REV (e.g. main, HEAD~3)")
     s.add_argument("--max-lines", type=int, default=200, help="cap the brief at this many lines (0 = no cap)")
     s.add_argument("--questions", type=int, default=3, help="minimum number of questions")
+    s.add_argument(
+        "--level",
+        choices=("normal", "hard"),
+        default="normal",
+        help="hard: tougher questions (failure modes, concurrency, security) and stricter grading",
+    )
     s.add_argument("--include-human", action="store_true", help="also quiz on human-written code")
     s.add_argument("--critical", action="store_true", help="only the critical paths from .grokmap.toml")
     s.add_argument("--who", help="person being quizzed (default: git user.email)")
@@ -773,8 +848,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--stdin", action="store_true", help="read the file's current text from stdin (an unsaved editor buffer)")
     s.set_defaults(func=cmd_lines)
 
-    s = sub.add_parser("hook", help="install a pre-push reminder for AI-written code nobody has checked")
-    s.add_argument("action", choices=("install", "uninstall", "run"))
+    s = sub.add_parser(
+        "hook",
+        help="install a pre-push reminder for AI-written code nobody has checked (or, with --trailer, tag agent commits)",
+    )
+    s.add_argument("action", choices=("install", "uninstall", "run", "trailer"))
+    s.add_argument(
+        "--trailer",
+        action="store_true",
+        help="instead: a prepare-commit-msg hook that adds 'Assisted-by: <agent>' to commits made by a coding agent",
+    )
     s.add_argument("--block", action="store_true", help="block the push instead of only reminding (bypass with --no-verify)")
     s.add_argument("--force", action="store_true", help="replace an existing pre-push hook not written by grokmap")
     s.add_argument(
@@ -791,6 +874,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_mcp)
 
     s = sub.add_parser("init", help="add config, ledger and .gitattributes to this repo")
+    s.add_argument("--ci", action="store_true", help="also add .github/workflows/grokmap.yml")
+    s.add_argument("--force", action="store_true", help="with --ci: replace an existing grokmap workflow")
     s.set_defaults(func=cmd_init)
     return p
 

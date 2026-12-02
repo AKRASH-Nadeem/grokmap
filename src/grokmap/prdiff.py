@@ -7,7 +7,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from grokmap import gitutil
+from grokmap import gitutil, owners
 from grokmap.config import Config
 from grokmap.ledger import load_ledger
 from grokmap.scan import scan_repo
@@ -24,6 +24,8 @@ class FileDelta:
     understood: int = 0
     unread: int = 0
     partial: int = 0  # skimmed or fading
+    critical: bool = False  # on a critical path from .grokmap.toml
+    owners: list[str] = field(default_factory=list)
     tools: Counter = field(default_factory=Counter)
 
 
@@ -51,6 +53,11 @@ class PrDelta:
         return sum(f.unread for f in self.files)
 
     @property
+    def critical_unread(self) -> int:
+        """Unchecked AI lines the change adds on critical paths."""
+        return sum(f.unread for f in self.files if f.critical)
+
+    @property
     def tools(self) -> Counter:
         c: Counter = Counter()
         for f in self.files:
@@ -69,9 +76,10 @@ def compute(root: Path, cfg: Config, base: str) -> PrDelta:
     changed = {p for p in changed if cfg.is_included(p)}
     scan = scan_repo(root, cfg, only=changed)
     result = evaluate(scan, load_ledger(root), cfg)
+    owner_rules = owners.rules(root, cfg)
     files = []
     for path in sorted(changed):
-        fd = FileDelta(path)
+        fd = FileDelta(path, critical=cfg.is_critical(path), owners=owners.owners_for(path, owner_rules))
         for ls in result.line_states.get(path, []):
             if ls.sha not in branch_commits:
                 continue  # line predates the branch
@@ -168,10 +176,23 @@ def render_markdown(d: PrDelta, top: int = 15) -> str:
     out += ["", "| File | AI lines | Understood | Not checked |", "|---|---:|---:|---:|"]
     ranked = sorted((f for f in d.files if f.ai), key=lambda f: (-f.unread, -f.ai))
     for f in ranked[:top]:
-        out.append(f"| {md_code(f.path)} | {f.ai:,} | {f.understood:,} | {f.unread:,} |")
+        flag = " 🔥" if f.critical else ""
+        out.append(f"| {md_code(f.path)}{flag} | {f.ai:,} | {f.understood:,} | {f.unread:,} |")
     if len(ranked) > top:
         out.append(f"| _…and {len(ranked) - top} more files_ | | | |")
     out += [""]
+    ask = []
+    for f in sorted(d.files, key=lambda f: -f.unread):
+        for o in f.owners if f.unread else []:
+            if o not in ask:
+                ask.append(o)
+    if ask:
+        names = ", ".join(md_code(o) for o in ask[:5])
+        out.append(f"Owners of the unchecked code: {names}. A quick review or quiz from one of them settles it.")
+        out.append("")
+    if d.critical_unread:
+        out.append(f"🔥 **{d.critical_unread:,} of the unchecked line{_s(d.critical_unread)} are on critical paths.**")
+        out.append("")
     if d.unread:
         out.append(
             f"Before merging, the author can ask their coding agent to run {md_code('grokmap quiz --diff ' + d.base)} "
@@ -195,9 +216,19 @@ def to_json(d: PrDelta) -> dict:
         "human": d.human,
         "understood": d.understood,
         "unread": d.unread,
+        "critical_unread": d.critical_unread,
         "tools": dict(d.tools.most_common()),
         "files": [
-            {"path": f.path, "ai": f.ai, "human": f.human, "understood": f.understood, "unread": f.unread, "partial": f.partial}
+            {
+                "path": f.path,
+                "ai": f.ai,
+                "human": f.human,
+                "understood": f.understood,
+                "unread": f.unread,
+                "partial": f.partial,
+                "critical": f.critical,
+                "owners": f.owners,
+            }
             for f in d.files
         ],
     }

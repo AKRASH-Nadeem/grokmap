@@ -83,6 +83,7 @@ class Config:
     critical: list[str] = field(default_factory=list)
     ai_patterns: dict[str, str] = field(default_factory=dict)
     ai_commits: dict[str, str] = field(default_factory=dict)
+    owners: dict[str, list[str]] = field(default_factory=dict)  # glob -> people who should understand it
     max_file_lines: int = 20000
     ignore_commits: list[str] = field(default_factory=list)  # formatting commits blame should look past
     people: str = "names"  # "pseudonymous": show people as stable pseudonyms instead of emails
@@ -188,6 +189,11 @@ def load_config(root: Path) -> Config:
             re.compile(pat.removeprefix("author:"))
         except re.error as exc:
             raise ConfigError(f"ai_patterns.{tool} is not a valid regular expression: {exc}") from None
+    if "owners" in data:
+        value = data["owners"]
+        if not isinstance(value, dict):
+            raise ConfigError("[grokmap.owners] must map path globs to people")
+        cfg.owners = {str(k): [str(x) for x in (v if isinstance(v, list) else [v])] for k, v in value.items()}
     if "people" in data:
         if data["people"] not in ("names", "pseudonymous"):
             raise ConfigError('people must be "names" or "pseudonymous"')
@@ -209,7 +215,7 @@ class ConfigError(ValueError):
 
 KNOWN_KEYS = {
     "pass_score", "decay_days", "max_debt", "max_file_lines", "include", "exclude", "critical",
-    "ignore_commits", "ai_patterns", "ai_commits", "people",
+    "ignore_commits", "ai_patterns", "ai_commits", "people", "owners",
 }  # fmt: skip
 
 
@@ -258,6 +264,11 @@ critical = []
 # Extra AI signatures: tool = "regex on the commit message", or "author:regex".
 [grokmap.ai_patterns]
 # internal-bot = "^co-authored-by:.*internal-bot"
+
+# Who should understand each area (shown by `grokmap who`, the PR comment and the editor).
+# The last matching rule wins. Leave empty to use the repository's CODEOWNERS file.
+[grokmap.owners]
+# "src/payments/**" = ["priya@example.com"]
 
 # Mark specific commits as AI-written (sha prefix = tool), e.g. before trailers were used.
 [grokmap.ai_commits]

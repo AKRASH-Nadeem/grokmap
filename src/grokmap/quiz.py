@@ -293,7 +293,22 @@ If the person does not want a quiz, offer the lighter options instead: ask them 
 """
 
 
-def render_markdown(targets: list[Target], who: str, truncated: bool, n_questions: int = 3, empty: str | None = None) -> str:
+HARD_RULES = """\
+**Harder quiz requested.** Skip warm-up questions. Ask about failure modes, concurrency and ordering, \
+security and trust boundaries, and how this code interacts with code outside the brief. Grade strictly: \
+**1** only for an answer that would let them fix a real bug here without help.
+
+"""
+
+
+def render_markdown(
+    targets: list[Target],
+    who: str,
+    truncated: bool,
+    n_questions: int = 3,
+    empty: str | None = None,
+    level: str = "normal",
+) -> str:
     total = sum(len(t.lines) for t in targets)
     if not targets:
         reason = empty or f"{who} already understands every AI-written line in scope."
@@ -305,6 +320,8 @@ def render_markdown(targets: list[Target], who: str, truncated: bool, n_question
             "grokmap mark " + " ".join(f"{t.path}:{format_ranges(t.ranges)}" for t in targets) + " --score <0..1> --method quiz"
         )
     n_q = max(n_questions, min(6, 2 + total // 80))
+    if level == "hard":
+        n_q = max(n_q, 4)
     head = [
         "# grokmap quiz brief",
         "",
@@ -312,7 +329,8 @@ def render_markdown(targets: list[Target], who: str, truncated: bool, n_question
     ]
     if truncated:
         head.append("_The brief was cut to keep the quiz short. Run it again afterwards to cover the rest._")
-    head += ["", QUIZ_RULES.format(who=who, n_questions=n_q, mark_cmd=mark_cmd), "## Code to quiz on", ""]
+    rules = QUIZ_RULES.format(who=who, n_questions=n_q, mark_cmd=mark_cmd)
+    head += ["", (HARD_RULES + rules) if level == "hard" else rules, "## Code to quiz on", ""]
     body = []
     for t in targets:
         lang = LANG.get(Path(t.path).suffix.lower(), "")

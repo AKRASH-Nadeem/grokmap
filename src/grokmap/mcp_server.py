@@ -286,6 +286,12 @@ def quiz_brief(
     who: Annotated[str | None, Field(description="Person being quizzed. Defaults to git user.email.")] = None,
     max_lines: Annotated[int, Field(description="Cap on lines in the brief, to keep the quiz short.", ge=20, le=1000)] = 200,
     repo: RepoArg = None,
+    level: Annotated[
+        Literal["normal", "hard"],
+        Field(
+            description="hard when the person asks for a tougher quiz: failure modes, concurrency, security, stricter grading."
+        ),
+    ] = "normal",
 ) -> m.QuizBrief:
     """Build a quiz brief: the exact AI-written lines a person has not yet shown they understand, with rules for
     quizzing them.
@@ -298,7 +304,7 @@ def quiz_brief(
     quiz rules), "quiz_id", "record_with": {"tool", "quiz_id", "paths", "method", "score"}}. The brief lasts a day. If nothing_to_quiz is true, tell the person
     nothing_reason (no changes, no AI-written code in scope, or already understood). A path that matches no tracked
     file is an error: check it for a typo. Read-only: nothing is recorded until you call record_understanding."""
-    return m.QuizBrief.model_validate(agent_tools.quiz_brief(paths, uncommitted, diff_base, who, max_lines, repo))
+    return m.QuizBrief.model_validate(agent_tools.quiz_brief(paths, uncommitted, diff_base, who, max_lines, repo, level))
 
 
 class Confirm(BaseModel):

@@ -26,8 +26,24 @@ inputs:
     description: On pull requests, fail when the PR adds more than this many AI-written lines nobody has checked. Leave empty to only report.
     required: false
     default: ""
+  max-unread-critical:
+    description: On pull requests, fail when the PR adds more than this many unchecked AI-written lines on critical paths (set critical in .grokmap.toml). Leave empty to only report.
+    required: false
+    default: ""
+  badge:
+    description: 'Set to "true" (for example on pushes to your default branch) to publish grokmap-badge.svg and grokmap-badge.json to the grokmap-badge branch, for a README badge. Needs the contents write permission.'
+    required: false
+    default: "false"
+  digest:
+    description: 'Set to "true" (for example on a weekly schedule) to write a digest of the last week: new AI code, what the team checked, what is still unchecked. Posted to the job summary and, with the issues write permission, as a comment on a "Grok-map weekly digest" issue.'
+    required: false
+    default: "false"
+  digest-days:
+    description: How many days the digest covers.
+    required: false
+    default: "7"
   github-token:
-    description: Token used to post the PR comment.
+    description: Token used to post the PR comment, the digest and the badge.
     required: false
     default: ${{ github.token }}
   working-directory:
@@ -170,6 +186,76 @@ runs:
         BASE: ${{ github.base_ref }}
         MAX_UNREAD: ${{ inputs.max-unread }}
       run: grokmap $GROKMAP_FLAGS diff --base "origin/$BASE" --max-unread "$MAX_UNREAD"
+
+    - name: Enforce PR limit on critical paths
+      if: github.event_name == 'pull_request' && inputs.max-unread-critical != ''
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BASE: ${{ github.base_ref }}
+        MAX_UNREAD_CRITICAL: ${{ inputs.max-unread-critical }}
+      run: grokmap diff --base "origin/$BASE" --max-unread-critical "$MAX_UNREAD_CRITICAL"
+
+    - name: Publish the README badge
+      if: inputs.badge == 'true' && github.event_name != 'pull_request'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        out="$RUNNER_TEMP/grokmap-badge"
+        rm -rf "$out" && mkdir -p "$out"
+        grokmap badge -o "$out/grokmap-badge.svg"
+        grokmap badge --json -o "$out/grokmap-badge.json"
+        cd "$out"
+        git init --quiet --initial-branch grokmap-badge
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add grokmap-badge.svg grokmap-badge.json
+        git commit --quiet -m "Update the Grok-map badge"
+        url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+        if git push --quiet --force "$url" grokmap-badge:grokmap-badge; then
+          {
+            echo "**README badge** (refreshed on the \`grokmap-badge\` branch):"
+            echo
+            echo '```markdown'
+            echo "[![comprehension debt](https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/grokmap-badge/grokmap-badge.svg)](https://github.com/Aadithya-kl/grokmap)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+        else
+          echo "::warning title=grokmap::Couldn't push the badge. Give the job 'permissions: contents: write'."
+        fi
+
+    - name: Weekly digest
+      if: inputs.digest == 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        GH_REPO: ${{ github.repository }}
+        DAYS: ${{ inputs.digest-days }}
+      run: |
+        grokmap digest --days "$DAYS" > "$RUNNER_TEMP/grokmap-digest.md"
+        cat "$RUNNER_TEMP/grokmap-digest.md" >> "$GITHUB_STEP_SUMMARY"
+        title="Grok-map weekly digest"
+        found=$(gh issue list --state all --search "\"$title\" in:title" --json number,title,state \
+              --jq ".[] | select(.title == \"$title\") | \"\\(.number) \\(.state)\"" 2>/dev/null | head -n 1) || true
+        num="${found%% *}"
+        if [ "${found##* }" = "CLOSED" ]; then
+          echo "The digest issue #$num is closed, so the digest is only in the job summary. Reopen it to get comments again."
+          exit 0
+        fi
+        if [ -z "$num" ]; then
+          num=$(gh issue create --title "$title" \
+                --body "Grok-map posts a short digest here every week: new AI-written code, what the team checked, and what is still unchecked. Close this issue to stop it." \
+                2>/dev/null | sed -n 's#.*/issues/\([0-9]*\)$#\1#p') || true
+        fi
+        if [ -n "$num" ]; then
+          gh issue comment "$num" --body-file "$RUNNER_TEMP/grokmap-digest.md" > /dev/null \
+            || echo "::warning title=grokmap::Couldn't post the digest. Give the job 'permissions: issues: write'."
+        else
+          echo "::warning title=grokmap::Couldn't open the digest issue. Give the job 'permissions: issues: write'; the digest is in the job summary."
+        fi
 
     - name: Enforce limit
       if: inputs.max-debt != ''

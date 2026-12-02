@@ -74,6 +74,16 @@ BUILTIN_SIGNATURES: list[tuple[str, str, str]] = [
     # Windsurf / Codeium
     ("windsurf", "author", r"windsurf\[bot\]"),
     ("windsurf", "message", _CO + r"(windsurf\[bot\]|\b(windsurf|codeium)\b)"),  # name form: co-author trailer only
+    # "Assisted-by: <agent>" (written by `grokmap hook install --trailer`)
+    ("cursor", "message", r"^assisted-by:\s*cursor\b"),
+    ("gemini", "message", r"^assisted-by:\s*(gemini|jules)\b"),
+    ("windsurf", "message", r"^assisted-by:\s*(windsurf|codeium|cascade)\b"),
+    ("aider", "message", r"^assisted-by:\s*aider\b"),
+    ("devin", "message", r"^assisted-by:\s*devin\b"),
+    ("amazon-q", "message", r"^assisted-by:\s*(amazon q|kiro)\b"),
+    ("opencode", "message", r"^assisted-by:\s*opencode\b"),
+    ("amp", "message", r"^assisted-by:\s*amp\b"),
+    ("cline", "message", r"^assisted-by:\s*cline\b"),
     # Generic markers many teams adopt (but "AI-Assisted: no" means no)
     ("ai", "message", r"^(ai-assisted|ai-generated):" + _NOT_NO),
     ("ai", "message", r"^assisted-by:" + _NOT_NO + r".*\b(ai|llm|gpt|gemini|agent|model)\b"),

@@ -192,6 +192,9 @@ def comprehension_risk(paths: list[str], repo: str | None = None) -> dict:
     scan = shared_scan(root, cfg, only=every)
     res = evaluate(scan, load_ledger(root), cfg)
 
+    from grokmap import owners
+
+    owner_rules = owners.rules(root, cfg)
     results = []
     for raw, files in wanted.items():
         if not files:
@@ -218,6 +221,10 @@ def comprehension_risk(paths: list[str], repo: str | None = None) -> dict:
             },
             "advice": ADVICE[level],
         }
+        owned_by = owners.owners_of(files, owner_rules)
+        if owned_by:
+            entry["owners"] = owned_by
+            entry["owners_not_checked"] = [o for o in owned_by if not owners.checked(o, entry.get("understood_by", {}))]
         if len(files) > 1:
             worst = sorted((f for f in files if f in res.files and res.files[f].unread), key=lambda f: -res.files[f].unread)[:5]
             entry["most_unread_files"] = [{"path": f, "unread": res.files[f].unread} for f in worst]
@@ -239,6 +246,7 @@ def who_understands(path: str, repo: str | None = None) -> dict:
         "path": p or ".",
         "found": risk["found"],
         "understood_by": risk.get("understood_by", {}),
+        "owners": risk.get("owners", []),
         "ai_lines": risk.get("ai", 0),
         "unread": risk.get("unread", 0),
         "recent_committers": [{"name": a, "commits": n} for a, n in top_authors],
@@ -257,6 +265,7 @@ def quiz_brief(
     who: str | None = None,
     max_lines: int = 200,
     repo: str | None = None,
+    level: str = "normal",
 ) -> dict:
     """The lines a person has not yet shown they understand, plus the rules for running the quiz."""
     if uncommitted and diff_base:
@@ -294,7 +303,7 @@ def quiz_brief(
             "method": "quiz",
             "score": "<mean of grades, 0..1>",
         },
-        "brief_markdown": render_markdown(targets, who, cut, empty=empty),
+        "brief_markdown": render_markdown(targets, who, cut, empty=empty, level=level),
     }
 
 
