@@ -454,5 +454,6 @@
   "Copied": "Скопировано",
   "{name} isn't a git repository. Choose the folder that contains .git.": "{name} — не git-репозиторий. Выберите папку, в которой есть .git.",
   "a person": "человек",
-  "an AI agent": "ИИ-агент"
+  "an AI agent": "ИИ-агент",
+  "owner {who}": "ответственный: {who}"
 }

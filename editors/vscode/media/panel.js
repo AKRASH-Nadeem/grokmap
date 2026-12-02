@@ -240,7 +240,8 @@
     const more = view === "folders" ? d.foldersMore : d.riskyMore;
     const rowHtml = (f) => {
       const folder = view === "folders";
-      const sub = folder ? `${f.dir ? esc(f.dir) + " · " : ""}${tn(f.files, "{n} file", "{n} files")}` : esc(f.dir || "/");
+      const owner = !folder && f.owners && f.owners.length ? ` · ${t("owner {who}", { who: esc(f.owners.slice(0, 2).join(", ")) })}` : "";
+      const sub = folder ? `${f.dir ? esc(f.dir) + " · " : ""}${tn(f.files, "{n} file", "{n} files")}` : esc(f.dir || "/") + owner;
       return `<div class="file has-actions" tabindex="0" data-act="${folder ? "quiz" : "openFile"}" data-path="${esc(f.path)}" title="${esc(f.path)}${folder ? "/" : ""}">
         <div class="grow"><div class="name ellipsis">${folder ? `${ICON.folder} ` : ""}${esc(f.name)}${folder ? "/" : ""}${f.critical ? ` <span class="ctag" title="${t("Critical path")}">${ICON.flame}${t("critical")}</span>` : ""}</div><div class="dir ellipsis">${sub}</div></div>
         <div class="count"><b>${fmt(f.open)}</b> / ${fmt(f.ai)}</div>

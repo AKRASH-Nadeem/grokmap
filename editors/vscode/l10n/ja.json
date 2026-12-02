@@ -379,5 +379,6 @@
   "Copied": "コピーしました",
   "{name} isn't a git repository. Choose the folder that contains .git.": "{name} は git リポジトリではありません。.git を含むフォルダーを選んでください。",
   "a person": "人",
-  "an AI agent": "AI エージェント"
+  "an AI agent": "AI エージェント",
+  "owner {who}": "担当 {who}"
 }

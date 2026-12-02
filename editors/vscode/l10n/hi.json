@@ -404,5 +404,6 @@
   "Copied": "कॉपी हो गया",
   "{name} isn't a git repository. Choose the folder that contains .git.": "{name} git रिपॉज़िटरी नहीं है। वह फ़ोल्डर चुनें जिसमें .git है।",
   "a person": "एक व्यक्ति",
-  "an AI agent": "एक AI एजेंट"
+  "an AI agent": "एक AI एजेंट",
+  "owner {who}": "ज़िम्मेदार {who}"
 }

@@ -379,5 +379,6 @@
   "Copied": "已複製",
   "{name} isn't a git repository. Choose the folder that contains .git.": "{name} 不是 git 存放庫。請選擇包含 .git 的資料夾。",
   "a person": "人",
-  "an AI agent": "AI 代理"
+  "an AI agent": "AI 代理",
+  "owner {who}": "負責人 {who}"
 }

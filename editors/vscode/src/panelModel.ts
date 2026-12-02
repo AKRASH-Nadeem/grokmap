@@ -15,6 +15,7 @@ export interface Stats {
   ai_pct?: number;
   tools: Record<string, number>;
   people: Record<string, number>;
+  owners?: string[]; // who should understand it, from .grokmap.toml or CODEOWNERS
 }
 
 /** What `grokmap status --json` prints. */
@@ -39,6 +40,7 @@ export interface RiskyFile {
   fading: number;
   skimmed: number;
   unread: number;
+  owners?: string[];
 }
 
 export interface Dashboard {
@@ -111,6 +113,7 @@ export function riskyFiles(status: StatusJson, limit = 8): { list: RiskyFile[]; 
       fading: s.fading,
       skimmed: s.skimmed,
       unread: s.unread,
+      ...(s.owners?.length ? { owners: s.owners } : {}),
     });
   }
   // weight unread fully, skimmed and fading partly, the same way the debt score does

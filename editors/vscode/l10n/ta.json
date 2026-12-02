@@ -404,5 +404,6 @@
   "Copied": "நகலெடுக்கப்பட்டது",
   "{name} isn't a git repository. Choose the folder that contains .git.": "{name} ஒரு git களஞ்சியம் அல்ல. .git உள்ள கோப்புறையைத் தேர்ந்தெடுக்கவும்.",
   "a person": "ஒரு நபர்",
-  "an AI agent": "ஒரு AI முகவர்"
+  "an AI agent": "ஒரு AI முகவர்",
+  "owner {who}": "பொறுப்பாளர் {who}"
 }

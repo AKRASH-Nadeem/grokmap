@@ -404,5 +404,6 @@
   "Copied": "Copié",
   "{name} isn't a git repository. Choose the folder that contains .git.": "{name} n'est pas un dépôt git. Choisissez le dossier qui contient .git.",
   "a person": "une personne",
-  "an AI agent": "un agent IA"
+  "an AI agent": "un agent IA",
+  "owner {who}": "responsable {who}"
 }
