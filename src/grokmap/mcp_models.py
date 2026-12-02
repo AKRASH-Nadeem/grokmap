@@ -81,6 +81,11 @@ class PathRisk(_Model):
     agents: dict[str, int] | None = None
     understood_by: dict[str, int] | None = None
     advice: str | None = Field(default=None, description="How carefully to change this code. Follow it.")
+    owners: list[str] | None = Field(
+        default=None,
+        description="Who should understand this code (.grokmap.toml owners or CODEOWNERS). Suggest them as reviewers.",
+    )
+    owners_not_checked: list[str] | None = Field(default=None, description="Owners who haven't shown they understand it yet.")
     most_unread_files: list[UnreadFile] | None = Field(default=None, description="For folders: files with the most unread lines.")
 
 
@@ -98,6 +103,7 @@ class WhoUnderstands(_Model):
     path: str
     found: bool = Field(description="False if no tracked file matches the path (check for a typo).")
     understood_by: dict[str, int] = Field(description="Person -> AI-written lines they passed a quiz, explanation or review on.")
+    owners: list[str] = Field(default_factory=list, description="Who should understand it, from .grokmap.toml or CODEOWNERS.")
     ai_lines: int
     unread: int = Field(description="AI-written lines nobody has checked.")
     recent_committers: list[Committer] = Field(description="Most frequent recent committers. Committing is not understanding.")
