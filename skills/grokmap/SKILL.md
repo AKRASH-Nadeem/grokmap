@@ -23,13 +23,15 @@ If the Grok-map MCP tools are connected (`comprehension_risk`, `quiz_brief`, `re
 
 | The user… | Do this |
 |---|---|
-| asks to be quizzed on a file, folder or change | `grokmap quiz <path>` (or `--uncommitted` / `--diff main`), then run the quiz below |
+| asks to be quizzed on a file, folder or change | `grokmap quiz <path>` (or `--uncommitted` / `--diff main`), then run the quiz below. If they want it harder, add `--level hard` |
 | just accepted a substantial change from you | Offer once, in one line: "Want a 2-minute quiz on this before you commit? It keeps Grok-map's map honest." If they decline, drop it. |
 | asks how much of the code is understood, or where the risk is | `grokmap status`; for the visual map `grokmap report --open` |
-| asks who knows a part of the code | `grokmap who <path>` |
+| asks who knows a part of the code | `grokmap who <path>` (also lists the area's owners and whether they have checked it) |
+| is new to Grok-map, or wants a quick look at a repo | `grokmap tour`: a one-screen overview that writes nothing |
+| asks what changed this week | `grokmap digest` |
 | is about to open or merge a PR | `grokmap diff --base main` shows the AI lines the branch adds and how many are understood; offer a quiz on the unchecked ones |
 | asks how much of the code AI writes, or how that changed | `grokmap trend` |
-| wants it in CI | point them to the README's GitHub Action section, or run `grokmap check` |
+| wants it in CI | `grokmap init --ci` writes a workflow (PR comments, a README badge, a weekly digest); or run `grokmap check` |
 
 Do not offer a quiz after trivial edits (typos, renames, formatting, one-line config).
 

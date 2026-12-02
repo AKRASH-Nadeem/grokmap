@@ -9,6 +9,7 @@
 [![ci](https://github.com/Aadithya-kl/grokmap/actions/workflows/ci.yml/badge.svg)](https://github.com/Aadithya-kl/grokmap/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/grokmap-mcp?label=pypi&color=blue)](https://pypi.org/project/grokmap-mcp/)
 [![VS Code](https://vsmarketplacebadges.dev/version-short/aadithya-kl.grokmap.svg?label=VS%20Code&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
+[![Open VSX](https://img.shields.io/open-vsx/v/aadithya-kl/grokmap?label=Open%20VSX&color=a60ee5)](https://open-vsx.org/extension/aadithya-kl/grokmap)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.Aadithya--kl%2Fgrokmap-6e56cf)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Aadithya-kl/grokmap)
 [![Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap/badges/score.svg)](https://glama.ai/mcp/servers/Aadithya-kl/grokmap)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/aadithya-kl/grokmap)
@@ -98,7 +99,11 @@ Understanding is tracked **per line**. If the agent later rewrites a line you we
 pipx install grokmap        # or: pip install grokmap
 ```
 
-Or try it without installing: `uvx grokmap status`
+Or try it on any repository without installing anything. `tour` reads git history only and writes nothing:
+
+```bash
+cd some-repo && uvx grokmap tour
+```
 
 Python 3.11+ and git. No other dependencies, no network calls, nothing leaves your machine.
 
@@ -184,15 +189,24 @@ In the editor margin, every AI-written line is coloured: **red** where nobody ha
 [![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/aadithya-kl.grokmap.svg?label=VS%20Code%20Marketplace&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
 [![Installs](https://vsmarketplacebadges.dev/installs-short/aadithya-kl.grokmap.svg?label=installs&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
 
-Search **Grok-map** in the Extensions panel and click **Install**, or run `code --install-extension aadithya-kl.grokmap`. It needs the CLI on your PATH (`pip install grokmap`), or set `grokmap.command` to `uvx grokmap`. Cursor, Windsurf and VSCodium: install it from [Open VSX](https://open-vsx.org/extension/aadithya-kl/grokmap). (Extensions → ⋯ → Install from VSIX).
+Search **Grok-map** in the Extensions panel and click **Install**, or run `code --install-extension aadithya-kl.grokmap`. It needs the CLI on your PATH (`pip install grokmap`), or set `grokmap.command` to `uvx grokmap`. **Cursor, Windsurf and VSCodium** install it the same way, from [Open VSX](https://open-vsx.org/extension/aadithya-kl/grokmap).
+
+[![Open VSX](https://img.shields.io/open-vsx/v/aadithya-kl/grokmap?label=Open%20VSX&color=a60ee5)](https://open-vsx.org/extension/aadithya-kl/grokmap)
+[![Open VSX downloads](https://img.shields.io/open-vsx/dt/aadithya-kl/grokmap?label=downloads&color=a60ee5)](https://open-vsx.org/extension/aadithya-kl/grokmap)
+
+### Neovim
+
+[grokmap.nvim](editors/nvim) colours the sign column the same way, with `:GrokmapHover` (who wrote this line, who understands it), `:GrokmapQuiz`, and a statusline component. See [its README](editors/nvim/README.md) for lazy.nvim setup.
 
 ## Quick start
 
 ```bash
 cd your-repo
-grokmap init              # .grokmap.toml + ledger + a merge rule for it
+grokmap tour              # a first look: no setup, writes nothing
+grokmap init --ci         # .grokmap.toml + ledger + a merge rule + a GitHub workflow
 grokmap status            # the numbers
 grokmap report --open     # the interactive heatmap
+grokmap hook install --trailer   # tag commits your coding agent makes, so none are missed
 ```
 
 Commit `.grokmap/ledger.jsonl` so your whole team shares one map. It's one JSON object per line with a `merge=union` git rule, so merges don't conflict.
@@ -201,18 +215,21 @@ Commit `.grokmap/ledger.jsonl` so your whole team shares one map. It's one JSON 
 
 | Command | What it does |
 |---|---|
+| `grokmap tour` | A first look at any repository in one command: how much AI wrote, how much anyone understands, where to start, and a quiz to try. Writes nothing. |
 | `grokmap status` | Debt, AI share, who understands what, riskiest files. `--json` and `--markdown` for scripts and PR comments. |
 | `grokmap report [-o file] [--open]` | Self-contained HTML heatmap: a zoomable treemap, hover details, filterable file table, light and dark themes. |
-| `grokmap quiz [paths] [--uncommitted \| --staged \| --diff main]` | A quiz brief for your agent: the exact lines you haven't shown you understand, plus grading rules. |
+| `grokmap quiz [paths] [--uncommitted \| --staged \| --diff main]` | A quiz brief for your agent: the exact lines you haven't shown you understand, plus grading rules. `--level hard` for tougher questions and stricter grading. |
 | `grokmap mark <files…> --score 0.8 [--method quiz\|explain\|review\|pair]` | Record understanding. `quiz` and `explain` are graded; `review` (they read it) always counts as skimmed; `pair` means you worked through the code together. `path:10-40` or `--lines` for line ranges, folders expand to their files. |
-| `grokmap diff [--base origin/main]` | The AI-written lines a branch adds and how many are understood. `--markdown` for a PR comment, `--max-unread N` to gate merges. |
-| `grokmap trend [--by week\|month]` | How much of the code added over time was written by each agent. |
-| `grokmap who <path>` | Who understands the AI-written code in a file or folder. |
+| `grokmap diff [--base origin/main]` | The AI-written lines a branch adds and how many are understood. `--markdown` for a PR comment, `--max-unread N` (or `--max-unread-critical N`, for critical paths only) to gate merges. |
+| `grokmap trend [--by week\|month] [--commits [--first-parent]]` | How much of the code added over time was written by each agent; `--commits` counts commits instead of lines, `--first-parent` each merged change once. |
+| `grokmap who <path>` | Who understands the AI-written code in a file or folder, and whether its owners have checked it. |
+| `grokmap digest [--days 7]` | What changed this week: new AI-written code, what the team checked, the understood-% trend, and what's still unchecked (with owners). Markdown for a team update. |
 | `grokmap check [--max-debt 40] [--critical]` | Exits 1 above the limit. For CI. On a shallow clone it exits 2 instead of guessing (`--allow-shallow` to check anyway; `diff --max-unread` and `badge` do the same). |
-| `grokmap badge` | An SVG badge for your README: ![comprehension debt badge](docs/badge-example.svg) |
-| `grokmap init` | Adds config, ledger and `.gitattributes`. |
+| `grokmap badge` | An SVG badge for your README: ![comprehension debt badge](docs/badge-example.svg) (`--json` for a shields.io endpoint). |
+| `grokmap init [--ci]` | Adds config, ledger and `.gitattributes`; `--ci` also adds a GitHub workflow (PR comments, badge, weekly digest). |
 | `grokmap lines FILE` | Per-line states for one file, as an editor sees it (`--json`, `--stdin` for unsaved text). Used by the VS Code extension. |
 | `grokmap hook install` | Pre-push reminder when you push AI-written lines nobody has checked (`--block` to stop the push instead). |
+| `grokmap hook install --trailer` | Adds `Assisted-by: <agent>` to commits your coding agent makes (Claude Code is detected automatically; for others set `GROKMAP_AGENT`), so detection never misses them. Never blocks a commit. |
 | `grokmap ignore PATH…` | Leave files or folders out of Grok-map (adds them to `exclude` in `.grokmap.toml`; `--remove` undoes it). |
 | `grokmap critical PATH…` | Mark files or folders as critical paths: listed first, with their own quiz (`quiz --critical`). `--remove` undoes it. |
 | `grokmap progress` | Lines you and the team checked this week, your streak, and how much of today's AI code was understood at the end of each past week. `--json` for scripts. |
@@ -221,15 +238,25 @@ Commit `.grokmap/ledger.jsonl` so your whole team shares one map. It's one JSON 
 
 ## In CI
 
+`grokmap init --ci` writes this workflow for you (`.github/workflows/grokmap.yml`):
+
 ```yaml
-# .github/workflows/grokmap.yml
-on: [pull_request]
+name: grokmap
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 6 * * 1"     # Monday digest
 permissions:
   contents: read
-  pull-requests: write      # for the PR comment
 jobs:
   grokmap:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write        # the badge branch (pushes to main only)
+      pull-requests: write   # the PR comment
+      issues: write          # the weekly digest issue
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -237,9 +264,19 @@ jobs:
           persist-credentials: false
       - uses: Aadithya-kl/grokmap@v0   # or pin a commit SHA
         with:
-          max-debt: 40            # optional: fail above 40% debt
-          max-unread: 200         # optional: fail if the PR adds >200 unchecked AI lines
+          badge: ${{ github.event_name == 'push' }}
+          digest: ${{ github.event_name == 'schedule' }}
+          # max-unread-critical: 0   # fail a PR that adds unchecked AI code on a critical path
+          # max-unread: 200          # fail a PR that adds more than 200 unchecked AI lines
+          # max-debt: 40             # fail when the repository is above 40% debt
 ```
+
+- **Pull requests:** one comment, kept up to date, with the AI-written lines the PR adds, how many anyone understands, which are on critical paths, and the owners to ask.
+- **Pushes to main:** refreshes a README badge on the `grokmap-badge` branch. Add it to your README with
+  `[![comprehension debt](https://raw.githubusercontent.com/OWNER/REPO/grokmap-badge/grokmap-badge.svg)](https://github.com/Aadithya-kl/grokmap)`
+- **Mondays:** a digest comment on a "Grok-map weekly digest" issue: new AI code, what the team checked, the trend, and what's still unchecked. Close the issue to stop it.
+
+Everything is report-only until you set a limit.
 
 On every pull request it posts **one comment** (and keeps it up to date) like this:
 
@@ -314,6 +351,9 @@ render-farm = "author:render-farm"
 
 [grokmap.ai_commits]
 "3f2a9c1" = "claude"    # before your team added trailers
+
+[grokmap.owners]        # who should understand each area; without it, CODEOWNERS is used
+"src/payments/**" = ["priya@example.com"]
 ```
 
 Lock files, build output, vendored code, minified files, media and binaries are skipped by default. Globs work like `.gitignore` paths with a slash: `docs/**` is the top-level `docs` folder, `**/docs/**` is a `docs` folder at any depth, and a pattern with no slash (`*.lock`) matches file names anywhere. `grokmap status` says how many files were left out. Every setting is checked when it's read: a typo or an impossible value is an error, not silently ignored.
