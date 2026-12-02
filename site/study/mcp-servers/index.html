@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside the MCP reference servers: 94% of recent commits are AI co-authored · Grok-map</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="description" content="A close look at modelcontextprotocol/servers with Grok-map: 780 of 831 commits since August 2026 were co-authored by Claude, including 72 security fixes, and 93% of the code at HEAD was last changed by one.">
+<link rel="canonical" href="https://aadithya-kl.github.io/grokmap/study/mcp-servers/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Inside the MCP reference servers: 94% of recent commits are AI co-authored">
+<meta property="og:description" content="What one of the most-used open-source agent projects looks like when a coding agent co-writes almost every change, measured with Grok-map.">
+<meta property="og:url" content="https://aadithya-kl.github.io/grokmap/study/mcp-servers/">
+<meta property="og:image" content="https://aadithya-kl.github.io/grokmap/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../../style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Inside the MCP reference servers: 94% of recent commits are AI co-authored",
+  "author": { "@type": "Person", "name": "K. L. Aadithya", "url": "https://github.com/Aadithya-kl" },
+  "datePublished": "2026-12-02",
+  "image": "https://aadithya-kl.github.io/grokmap/social-preview.png",
+  "mainEntityOfPage": "https://aadithya-kl.github.io/grokmap/study/mcp-servers/"
+}
+</script>
+<style>
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 22px 0; }
+  .stat { border: 1px solid var(--rule, #d0d7de); border-radius: 12px; padding: 14px 16px; }
+  .stat b { display: block; font-size: 30px; letter-spacing: -0.5px; }
+  .stat span { font-size: 14px; opacity: .8; }
+  pre.term { background: #0d1117; color: #e6edf3; border-radius: 10px; padding: 16px 18px; overflow-x: auto; font-size: 13.5px; line-height: 1.5; }
+  table.pk { border-collapse: collapse; width: 100%; margin: 14px 0 6px; font-size: 15px; }
+  table.pk th, table.pk td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule, #d0d7de); }
+  table.pk td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { display: inline-block; height: 9px; border-radius: 5px; background: #d1495b; vertical-align: middle; }
+</style>
+</head>
+<body>
+<nav class="top"><div class="wrap">
+  <a class="logo" href="../../"><img src="../../favicon.svg" alt="" width="26" height="26" style="vertical-align:-6px;margin-right:8px">Grok-map</a>
+  <a href="../../comprehension-debt/">What is comprehension debt?</a>
+  <a href="../">Study</a>
+  <a href="../../demo/">Live demo</a>
+  <a class="gh" href="https://github.com/Aadithya-kl/grokmap">GitHub ★</a>
+</div></nav>
+
+<article>
+<h1>Inside the MCP reference servers: 94% of recent commits are AI co-authored</h1>
+<div class="meta">A close look at <a href="https://github.com/modelcontextprotocol/servers">modelcontextprotocol/servers</a> · 2026-12-02 · measured with Grok-map 0.8 at commit <code>b502fd9</code></div>
+
+<p>Our <a href="../">study of 18 well-known repositories</a> found one project where AI co-authorship is no longer a share of the work but nearly all of it: the Model Context Protocol reference servers, the filesystem, git, fetch, memory and other servers that many people install first when they try MCP. This page looks at what that means for the code that is there today.</p>
+
+<div class="stats">
+  <div class="stat"><b>780 of 831</b><span>non-merge commits since 1 Aug 2026 co-authored by Claude (94%)</span></div>
+  <div class="stat"><b>72</b><span>of those commits fix security advisories (33 distinct GHSAs)</span></div>
+  <div class="stat"><b>93%</b><span>of the meaningful lines at HEAD were last changed by an AI co-authored commit</span></div>
+  <div class="stat"><b>43%</b><span>of those AI-written lines are tests</span></div>
+</div>
+
+<h2>One command, no setup</h2>
+<p>This is the whole analysis. <code>grokmap tour</code> reads git history only and writes nothing to the repository:</p>
+<pre class="term">$ git clone https://github.com/modelcontextprotocol/servers && cd servers
+$ uvx grokmap tour
+Grok-map tour · servers @ b502fd9fc7
+
+1. How much of this code AI wrote
+   86,479 of 92,809 lines (93%), by claude 86,454, cursor 22, gemini 2, devin 1
+
+2. How much of it someone has shown they understand
+   0 lines understood (0% of the AI code)
+   86,479 lines nobody has checked
+   Comprehension debt: 93.2%
+
+3. Where to start
+   src/git/src/mcp_server_git/server.py           1,795 unchecked
+   src/filesystem/__tests__/server-tools.test.ts  1,586 unchecked
+   src/git/tests/test_protocol.py                 1,358 unchecked</pre>
+
+<p>The "0 understood" needs care, and we come back to it below: the project doesn't keep a Grok-map ledger, so Grok-map has no record of anyone's review. It is not a claim that nobody read the code.</p>
+
+<h2>Where the AI-written code is</h2>
+<table class="pk">
+<tr><th>Area</th><th class="n">Lines</th><th class="n">AI-written</th><th></th></tr>
+<tr><td><code>scripts/</code></td><td class="n">24,441</td><td class="n">100%</td><td><span class="bar" style="width:100px"></span></td></tr>
+<tr><td><code>src/filesystem</code></td><td class="n">15,928</td><td class="n">95%</td><td><span class="bar" style="width:95px"></span></td></tr>
+<tr><td><code>src/everything</code></td><td class="n">13,112</td><td class="n">87%</td><td><span class="bar" style="width:87px"></span></td></tr>
+<tr><td><code>src/git</code></td><td class="n">9,137</td><td class="n">93%</td><td><span class="bar" style="width:93px"></span></td></tr>
+<tr><td><code>src/memory</code></td><td class="n">7,489</td><td class="n">86%</td><td><span class="bar" style="width:86px"></span></td></tr>
+<tr><td><code>src/fetch</code></td><td class="n">7,171</td><td class="n">96%</td><td><span class="bar" style="width:96px"></span></td></tr>
+<tr><td><code>src/time</code></td><td class="n">2,630</td><td class="n">75%</td><td><span class="bar" style="width:75px"></span></td></tr>
+<tr><td><code>src/sequentialthinking</code></td><td class="n">2,602</td><td class="n">89%</td><td><span class="bar" style="width:89px"></span></td></tr>
+</table>
+<p>The pace changed in September 2026. <code>grokmap trend</code> shows about 1,000 to 6,000 lines added a month through mid-2026, then 20,801 in September, 82,523 in October and 28,605 in the first four weeks of November, with 96 to 99% of each month co-authored by Claude. Almost all of it comes from one core maintainer working with Claude Code, much of it hardening: tests, cross-platform fixes, and fixes for security advisories in the git and filesystem servers.</p>
+
+<h2>What this does and doesn't tell you</h2>
+<ul>
+  <li><strong>This is AI-assisted work done in the open, and done well by the usual measures.</strong> Security fixes shipped, tests grew, every commit says which agent helped. That honesty is the only reason it can be measured at all. Projects whose commits carry no agent marker show near zero in our study, and that is a blind spot, not a better result.</li>
+  <li><strong>Blame shows the last change, not the first.</strong> A large AI-assisted refactor or reformat makes every line it touches count as AI-written, even if a person designed it years ago. That is part of why the line share (93%) is so close to the commit share (94%).</li>
+  <li><strong>"Nobody has checked" means nobody recorded it.</strong> Maintainers review pull requests, and nothing in git history captures how deeply. Grok-map's ledger exists to make that visible: a two-minute quiz recorded in <code>.grokmap/ledger.jsonl</code> turns "someone probably read it" into "these people have shown they understand it".</li>
+</ul>
+
+<h2>Why it matters for everyone else</h2>
+<p>The MCP servers are a reference: people copy their patterns into their own servers. When a project like this is written almost entirely with an agent, the question users and contributors need answered is no longer "who wrote this?" but "who can explain this when it breaks?". For the security-sensitive parts, the git server and filesystem access, that answer should be a list of names, not an assumption.</p>
+<p>That's what Grok-map is for. On your own repository:</p>
+<pre class="term">$ uvx grokmap tour          # the same one-screen overview
+$ grokmap init --ci         # PR comments, a README badge and a weekly digest
+$ grokmap critical src/git  # list security-sensitive code first, with its own quiz</pre>
+
+<p class="meta">Method: full clone of <code>modelcontextprotocol/servers</code> at <code>b502fd9</code> (2026-11-27), <code>grokmap tour</code>, <code>grokmap status --json</code> and <code>grokmap trend</code> with Grok-map's default settings. Commit counts are non-merge commits since 2026-08-01 with a <code>Co-authored-by</code> trailer naming Claude. Reproduce it with the commands above; the numbers move as the project changes.</p>
+</article>
+
+<footer><div class="wrap">
+  <span>Grok-map · MIT license · by <a href="https://github.com/Aadithya-kl">K. L. Aadithya</a></span>
+  <a href="../../">Home</a><a href="../">Study</a><a href="../../comprehension-debt/">Comprehension debt</a><a href="https://github.com/Aadithya-kl/grokmap">GitHub</a>
+</div></footer>
+</body>
+</html>
