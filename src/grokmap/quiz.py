@@ -305,8 +305,6 @@ def mark(
         score = score / 100.0  # accept 85 as well as 0.85
     if not 0.0 <= score <= 1.0:
         raise ValueError("score must be between 0 and 1 (or 0 and 100)")
-    if method == "wrote" and score < cfg.pass_score:
-        score = 1.0
 
     jobs: list[tuple[str, list[tuple[int, int]] | None]] = []
     for spec in specs:

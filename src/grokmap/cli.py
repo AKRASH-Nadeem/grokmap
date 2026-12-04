@@ -534,7 +534,12 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("mark", help="record that someone understands files or lines")
     s.add_argument("paths", nargs="+", help="files or folders; use path:10-40,55-60 for line ranges")
     s.add_argument("--score", type=float, required=True, help="quiz score 0..1 (or 0..100)")
-    s.add_argument("--method", choices=METHODS, default="quiz")
+    s.add_argument(
+        "--method",
+        choices=METHODS,
+        default="quiz",
+        help="quiz or explain: graded by your agent; review: they read it (counts as skimmed); pair: you worked through it together",
+    )
     s.add_argument("--lines", help="line ranges for a single file, e.g. 10-40,55-60")
     s.add_argument("--who", help="person (default: git user.email)")
     s.add_argument("--note", help="optional note stored with the record")
