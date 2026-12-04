@@ -167,7 +167,7 @@
   "Or run it yourself, then press {refresh}:": "または自分で実行してから {refresh} を押してください:",
   "Other AI": "その他の AI",
   "Partly": "一部正解",
-  "Partly there": "あと少し",
+  "Partly there": "部分的",
   "Pass score": "合格スコア",
   "Paste it into any AI chat": "任意の AI チャットに貼り付け",
   "People": "メンバー",
@@ -375,5 +375,9 @@
   "{pct} of the code was written by AI": "コードの {pct} を AI が作成",
   "{pct} of the repository was written by AI": "リポジトリの {pct} を AI が作成",
   "{pct} understood": "{pct} が理解済み",
-  "{period}: {ai} by AI, {human} by people": "{period}: AI {ai}、人 {human} 行"
+  "{period}: {ai} by AI, {human} by people": "{period}: AI {ai}、人 {human} 行",
+  "Copied": "コピーしました",
+  "{name} isn't a git repository. Choose the folder that contains .git.": "{name} は git リポジトリではありません。.git を含むフォルダーを選んでください。",
+  "a person": "人",
+  "an AI agent": "AI エージェント"
 }

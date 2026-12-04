@@ -11,6 +11,10 @@ import { test } from "node:test";
 
 const source = process.env.GROKMAP_TEST_REPO;
 const file = process.env.GROKMAP_TEST_FILE;
+// CI sets GROKMAP_REQUIRE_E2E=1: there a missing test repository is a failure, not a quiet skip
+if (process.env.GROKMAP_REQUIRE_E2E === "1" && (!source || !file)) {
+  throw new Error("GROKMAP_REQUIRE_E2E=1 but GROKMAP_TEST_REPO / GROKMAP_TEST_FILE are not set");
+}
 const command = process.env.GROKMAP_COMMAND ?? "grokmap";
 
 type Msg = { type: string; state?: Record<string, any> };

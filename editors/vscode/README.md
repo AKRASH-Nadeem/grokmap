@@ -68,7 +68,7 @@ The one exception is a quiz taken in the panel. It sends the lines being quizzed
 | Setting | Default | |
 |---|---|---|
 | `grokmap.enabled` | `true` | Show the gutter colours (also: **Grok-map: Toggle gutter colours**). |
-| `grokmap.command` | `grokmap` | How to run Grok-map, e.g. `uvx grokmap` or a full path. |
+| `grokmap.command` | `grokmap` | How to run Grok-map, e.g. `uvx grokmap` or a full path. Put a path with spaces in quotes (`"C:\Program Files\Python312\python.exe" -m grokmap`). On Windows, point it at an `.exe`, not a `.cmd` or `.bat` shim: VS Code can't start those directly. |
 | `grokmap.tintLines` | `false` | Also tint the background of AI-written lines. |
 | `grokmap.statusBar` | `true` | Show the file's debt in the status bar. |
 | `grokmap.language` | `auto` | Language for the panel, quizzes and gutter. `auto` follows VS Code. |

@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { config, run } from "./cli";
@@ -27,6 +28,9 @@ let status: vscode.StatusBarItem;
 let output: vscode.OutputChannel;
 const cache = new Map<string, FileData>(); // uri -> last result
 const timers = new Map<string, NodeJS.Timeout>();
+const running = new Map<string, AbortController>(); // uri -> the `grokmap lines` call in flight
+const repoRoots = new Map<string, Promise<string | undefined>>(); // folder -> its git root, or undefined
+const TYPING_DELAY = 1500; // ms after the last keystroke before re-blaming an unsaved buffer
 let enabled = true;
 let warnedMissing = false;
 let panel: GrokmapPanel | undefined;
@@ -57,9 +61,12 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
     vscode.workspace.onDidSaveTextDocument((doc) => schedule(doc, 0)),
     vscode.workspace.onDidChangeTextDocument((e) => {
-      if (e.contentChanges.length) schedule(e.document, 800);
+      if (e.contentChanges.length) schedule(e.document, TYPING_DELAY);
     }),
-    vscode.workspace.onDidCloseTextDocument((doc) => cache.delete(doc.uri.toString())),
+    vscode.workspace.onDidCloseTextDocument((doc) => {
+      cache.delete(doc.uri.toString());
+      running.get(doc.uri.toString())?.abort();
+    }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("grokmap.language")) {
         panel?.applyLanguage();
@@ -72,12 +79,28 @@ export function activate(context: vscode.ExtensionContext): void {
       }
     }),
   );
-  // The ledger changes when someone records a quiz (from the MCP server, the CLI or a pull).
+  // The ledger changes when someone records a quiz (from the MCP server, the CLI or a pull), and
+  // commits, checkouts and pulls change who wrote what: refresh after either, once things settle.
   const watcher = vscode.workspace.createFileSystemWatcher("**/.grokmap/ledger.jsonl");
+  const gitWatchers = ["**/.git/HEAD", "**/.git/refs/**", "**/.git/logs/HEAD"].map((g) =>
+    vscode.workspace.createFileSystemWatcher(g, true, false, true),
+  );
+  let settle: NodeJS.Timeout | undefined;
+  const changed = () => {
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      if (Date.now() < (panel?.quietUntil ?? 0)) return; // the panel wrote it and reloads itself
+      refreshVisible(true);
+      void panel?.load();
+    }, 1000);
+  };
   context.subscriptions.push(
     watcher,
-    watcher.onDidChange(() => refreshVisible(true)),
-    watcher.onDidCreate(() => refreshVisible(true)),
+    ...gitWatchers,
+    watcher.onDidChange(changed),
+    watcher.onDidCreate(changed),
+    ...gitWatchers.map((w) => w.onDidChange(changed)),
+    { dispose: () => clearTimeout(settle) },
   );
   if (vscode.window.registerWebviewViewProvider) {
     panel = new GrokmapPanel(context, fileData);
@@ -99,8 +122,10 @@ export function activate(context: vscode.ExtensionContext): void {
       vscode.commands.registerCommand("grokmap.welcome", () =>
         vscode.commands.executeCommand("workbench.action.openWalkthrough", "aadithya-kl.grokmap#grokmap.start", false),
       ),
-      vscode.workspace.onDidChangeWorkspaceFolders(() => void panel?.load()),
-      watcher.onDidChange(() => void panel?.load()),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => {
+        repoRoots.clear();
+        void panel?.load();
+      }),
     );
   }
   // show the welcome guide once, the first time the extension starts
@@ -148,8 +173,23 @@ function buildDecorationTypes(context: vscode.ExtensionContext): void {
   }
 }
 
+/** The git root of a folder (cached), or undefined outside a repository: those files are left alone. */
+function gitRoot(dir: string): Promise<string | undefined> {
+  let hit = repoRoots.get(dir);
+  if (!hit) {
+    hit = new Promise((resolve) =>
+      execFile("git", ["rev-parse", "--show-toplevel"], { cwd: dir, timeout: 10_000, windowsHide: true }, (err, out) =>
+        resolve(err ? undefined : out.trim() || undefined),
+      ),
+    );
+    repoRoots.set(dir, hit);
+  }
+  return hit;
+}
+
 function schedule(doc: vscode.TextDocument, delay: number): void {
-  if (doc.uri.scheme !== "file") return;
+  if (doc.uri.scheme !== "file" || !enabled) return;
+  if (!vscode.window.visibleTextEditors.some((e) => e.document === doc)) return;
   const key = doc.uri.toString();
   clearTimeout(timers.get(key));
   timers.set(
@@ -171,22 +211,34 @@ function refreshVisible(force = false): void {
 }
 
 async function analyze(doc: vscode.TextDocument): Promise<void> {
+  if (!enabled) return;
   const file = doc.uri.fsPath;
   const cwd = path.dirname(file);
+  if (!(await gitRoot(cwd))) return; // not in a git repository: nothing to show, nothing to warn about
+  const key = doc.uri.toString();
+  running.get(key)?.abort(); // a newer edit makes the call in flight useless
+  const abort = new AbortController();
+  running.set(key, abort);
+  const version = doc.version;
   try {
-    const out = await run(["lines", file, "--json", "--stdin"], cwd, doc.getText());
+    const out = await run(["lines", file, "--json", "--stdin"], cwd, doc.getText(), 60_000, abort.signal);
+    if (doc.version !== version) return; // edited meanwhile: a newer call is on its way
     const data = JSON.parse(out) as FileData;
-    cache.set(doc.uri.toString(), data);
+    cache.set(key, data);
   } catch (err) {
     const e = err as NodeJS.ErrnoException & { stderr?: string };
-    cache.delete(doc.uri.toString());
+    if (e.name === "AbortError" || e.code === "ABORT_ERR") return;
+    cache.delete(key);
     if (e.code === "ENOENT") warnMissing();
     else if (!/not inside a git repository|not a git repository/.test(e.stderr ?? "")) {
       output.appendLine(`grokmap lines ${file}: ${e.stderr || e.message}`);
     }
   }
+  finally {
+    if (running.get(key) === abort) running.delete(key);
+  }
   for (const editor of vscode.window.visibleTextEditors) {
-    if (editor.document === doc) paint(editor, cache.get(doc.uri.toString()));
+    if (editor.document === doc) paint(editor, cache.get(key));
   }
   updateStatus();
 }

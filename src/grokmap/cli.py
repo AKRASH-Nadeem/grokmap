@@ -127,7 +127,7 @@ def cmd_status(args) -> int:
             "skipped_files": len(scan.skipped),
             "files": {p: s.to_dict() for p, s in sorted(res.files.items())},
         }
-        print(json.dumps(out, indent=2))
+        print(json.dumps({"schema_version": SCHEMA_VERSION, **out}, indent=2))
         return 0
     if args.markdown:
         print(_markdown_summary(root.name, scan.head, res, args.top))
@@ -226,7 +226,7 @@ def cmd_trend(args) -> int:
         data = trend.to_json(by, buckets)
         if shallow:
             data.update(shallow=True, warning=SHALLOW_WARNING)
-        print(json.dumps(data, indent=2))
+        print(json.dumps({"schema_version": SCHEMA_VERSION, **data}, indent=2))
     else:
         print(trend.render_text(by, buckets))
     return 0
@@ -244,7 +244,12 @@ def cmd_diff(args) -> int:
         return 2
     claimed = prdiff.self_reported(root, args.base)
     if args.json:
-        print(json.dumps({**prdiff.to_json(delta), **({"self_reported": claimed} if claimed else {})}, indent=2))
+        print(
+            json.dumps(
+                {"schema_version": SCHEMA_VERSION, **prdiff.to_json(delta), **({"self_reported": claimed} if claimed else {})},
+                indent=2,
+            )
+        )
     elif args.markdown:
         md = prdiff.render_markdown(delta)
         extra = prdiff.render_self_reported(claimed)
@@ -344,6 +349,8 @@ def cmd_quiz(args) -> int:
     return 0
 
 
+# bumped when a --json output changes incompatibly; editors check it
+SCHEMA_VERSION = 1
 BULK_FILES = 20  # mark asks before recording more files than this at once
 
 
@@ -379,6 +386,23 @@ def cmd_mark(args) -> int:
         return 1
     n = sum(r.size for r in recs)
     state = "understood" if args.method != "review" and recs[0].score >= cfg.pass_score else "skimmed"
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "schema_version": SCHEMA_VERSION,
+                    "recorded": len(recs),
+                    "who": who,
+                    "method": args.method,
+                    "score": round(recs[0].score, 3),
+                    "state": state,
+                    "pass_score": cfg.pass_score,
+                    "lines": n,
+                    "files": [r.path for r in recs],
+                }
+            )
+        )
+        return 0
     print(f"grokmap: recorded {who} — {args.method}, score {recs[0].score:.2f} ({state}) — {n} lines in {len(recs)} file(s)")
     print(f"         ledger: {ledger_path(root).relative_to(root)} (commit it so your team shares it)")
     return 0
@@ -466,7 +490,7 @@ def cmd_config(args) -> int:
         "ai_patterns": cfg.ai_patterns,
     }
     if args.json:
-        print(json.dumps(data, indent=2))
+        print(json.dumps({"schema_version": SCHEMA_VERSION, **data}, indent=2))
         return 0
     print(f"Grok-map settings for {root.name} (from {data['source'] or 'defaults'})")
     for k in ("pass_score", "decay_days", "max_debt"):
@@ -484,7 +508,7 @@ def cmd_progress(args) -> int:
     me = args.who or gitutil.current_user(root)
     data = progress(scan, load_ledger(root), cfg, me, weeks=args.weeks)
     if args.json:
-        print(json.dumps(data, indent=2))
+        print(json.dumps({"schema_version": SCHEMA_VERSION, **data}, indent=2))
         return 0
     tw, lw = data["this_week"], data["last_week"]
     print(f"Grok-map progress · {root.name} · {me}")
@@ -539,7 +563,7 @@ def cmd_lines(args) -> int:
         print(f"grokmap lines: {exc}", file=sys.stderr)
         return 2
     if args.json:
-        print(json.dumps(data))
+        print(json.dumps({"schema_version": SCHEMA_VERSION, **data}))
         return 0
     if not data["tracked"]:
         print(f"{data['path']}: {data['note']}")
@@ -700,6 +724,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--who", help="person (default: git user.email)")
     s.add_argument("--note", help="optional note stored with the record")
     s.add_argument("--yes", action="store_true", help="don't ask before recording more than 20 files or the whole repository")
+    s.add_argument("--json", action="store_true", help="print what was recorded, and whether it counts as understood, as JSON")
     s.set_defaults(func=cmd_mark)
 
     s = sub.add_parser("who", help="who understands the AI-written code in a file or folder")

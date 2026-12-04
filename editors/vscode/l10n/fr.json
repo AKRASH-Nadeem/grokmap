@@ -170,7 +170,7 @@
   "Or run it yourself, then press {refresh}:": "Ou lancez-le vous-même, puis appuyez sur {refresh} :",
   "Other AI": "Autre IA",
   "Partly": "En partie",
-  "Partly there": "Presque",
+  "Partly there": "En partie",
   "Pass score": "Score de réussite",
   "Paste it into any AI chat": "Collez-le dans n’importe quel chat IA",
   "People": "Personnes",
@@ -400,5 +400,9 @@
   "{pct} of the code was written by AI": "{pct} du code a été écrit par l’IA",
   "{pct} of the repository was written by AI": "{pct} du dépôt a été écrit par l’IA",
   "{pct} understood": "{pct} compris",
-  "{period}: {ai} by AI, {human} by people": "{period} : {ai} par l’IA, {human} par des personnes"
+  "{period}: {ai} by AI, {human} by people": "{period} : {ai} par l’IA, {human} par des personnes",
+  "Copied": "Copié",
+  "{name} isn't a git repository. Choose the folder that contains .git.": "{name} n'est pas un dépôt git. Choisissez le dossier qui contient .git.",
+  "a person": "une personne",
+  "an AI agent": "un agent IA"
 }

@@ -170,7 +170,7 @@
   "Or run it yourself, then press {refresh}:": "அல்லது நீங்களே இயக்கிவிட்டு {refresh}-ஐ அழுத்துங்கள்:",
   "Other AI": "மற்ற AI",
   "Partly": "பகுதி சரி",
-  "Partly there": "கிட்டத்தட்ட",
+  "Partly there": "பகுதியளவு",
   "Pass score": "தேர்ச்சி மதிப்பெண்",
   "Paste it into any AI chat": "எந்த AI அரட்டையிலும் ஒட்டுங்கள்",
   "People": "நபர்கள்",
@@ -400,5 +400,9 @@
   "{pct} of the code was written by AI": "கோடில் {pct} AI எழுதியது",
   "{pct} of the repository was written by AI": "ரெப்போசிட்டரியில் {pct} AI எழுதியது",
   "{pct} understood": "{pct} புரிந்தது",
-  "{period}: {ai} by AI, {human} by people": "{period}: AI {ai}, மனிதர்கள் {human}"
+  "{period}: {ai} by AI, {human} by people": "{period}: AI {ai}, மனிதர்கள் {human}",
+  "Copied": "நகலெடுக்கப்பட்டது",
+  "{name} isn't a git repository. Choose the folder that contains .git.": "{name} ஒரு git களஞ்சியம் அல்ல. .git உள்ள கோப்புறையைத் தேர்ந்தெடுக்கவும்.",
+  "a person": "ஒரு நபர்",
+  "an AI agent": "ஒரு AI முகவர்"
 }

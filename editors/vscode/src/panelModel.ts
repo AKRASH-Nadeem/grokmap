@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+
 // Pure logic for the Grok-map panel: no `vscode` import, so it can be unit-tested with node.
 
 export interface Stats {
@@ -672,7 +674,9 @@ export function handoffPrompt(brief: string): string {
 // ---------------------------------------------------------------- tool version
 
 /** The oldest grokmap command-line tool this extension works fully with. */
-export const MIN_CLI = "0.7.2";
+export const MIN_CLI = "0.8.0"; // mark --yes and --json, cwd-relative paths
+/** What the panel installs: a release this extension is built for, not whatever is newest. */
+export const CLI_REQUIREMENT = "grokmap>=0.8,<0.9";
 
 /** "grokmap 0.7.1" (or "0.7.1") as [0, 7, 1]; undefined if it isn't a version. */
 export function parseVersion(text: string): number[] | undefined {
@@ -693,3 +697,35 @@ export function isOlder(have: string, need: string = MIN_CLI): boolean {
 export function isUnknownCommand(stderr: string): boolean {
   return /invalid choice: '(config|progress|critical|ignore|lines|hook)'/.test(stderr ?? "");
 }
+
+/**
+ * Split grokmap.command into a program and its arguments, like a shell: quotes keep spaces
+ * ("C:\\Program Files\\Python\\python.exe" -m grokmap). A path that exists as typed, spaces and all,
+ * is the program.
+ */
+export function parseCommand(command: string, exists: (p: string) => boolean = existsSync): string[] {
+  const text = command.trim() || "grokmap";
+  if (exists(text)) return [text];
+  const out: string[] = [];
+  let cur = "";
+  let quote: string | undefined;
+  let started = false;
+  for (const ch of text) {
+    if (quote) {
+      if (ch === quote) quote = undefined;
+      else cur += ch;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      started = true;
+    } else if (/\s/.test(ch)) {
+      if (started || cur) out.push(cur);
+      cur = "";
+      started = false;
+    } else {
+      cur += ch;
+    }
+  }
+  if (started || cur) out.push(cur);
+  return out.length ? out : ["grokmap"];
+}
+

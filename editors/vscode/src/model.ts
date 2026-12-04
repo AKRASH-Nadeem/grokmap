@@ -99,8 +99,8 @@ function sameMembers(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
-export function agentName(agent: string | undefined | null): string {
-  if (!agent) return "a person";
+export function agentName(agent: string | undefined | null, t: (en: string) => string = (en) => en): string {
+  if (!agent) return t("a person");
   const known: Record<string, string> = {
     claude: "Claude",
     copilot: "GitHub Copilot",
@@ -110,8 +110,13 @@ export function agentName(agent: string | undefined | null): string {
     devin: "Devin",
     gemini: "Gemini",
     crush: "Crush",
-    ai: "an AI agent",
+    opencode: "opencode",
+    amp: "Amp",
+    cline: "Cline",
+    windsurf: "Windsurf",
+    "amazon-q": "Amazon Q",
   };
+  if (agent === "ai") return t("an AI agent");
   return known[agent] ?? agent;
 }
 
@@ -127,7 +132,7 @@ export function hoverMarkdown(span: Span, commits: Record<string, CommitInfo>, q
   const c = span.sha ? commits[span.sha] : undefined;
   if (c) {
     const author = escapeMd(c.author);
-    const who = span.agent ? tm("{agent} (committed by {author})", { agent: escapeMd(agentName(span.agent)), author }) : author;
+    const who = span.agent ? tm("{agent} (committed by {author})", { agent: escapeMd(agentName(span.agent, t)), author }) : author;
     parts.push("", tm("Written by {who} on {date} in {sha}: {summary}", { who, date: escapeMd(c.date), sha: `\`${escapeMd(span.sha ?? "")}\``, summary: escapeMd(c.summary) }));
   }
   if (span.understoodBy.length) {

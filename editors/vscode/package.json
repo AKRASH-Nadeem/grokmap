@@ -23,6 +23,7 @@
     "vscode": "^1.90.0"
   },
   "categories": [
+    "AI",
     "Visualization",
     "Other"
   ],
@@ -41,7 +42,8 @@
     "quiz"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "workspaceContains:.git",
+    "workspaceContains:*/.git"
   ],
   "main": "./out/src/extension.js",
   "contributes": {
@@ -289,13 +291,16 @@
   "scripts": {
     "compile": "tsc -p .",
     "test": "npm run compile && node --test out/test/i18n.test.js out/test/model.test.js out/test/panelModel.test.js out/test/extension.test.js out/test/panel.test.js",
-    "package": "npm run compile && vsce package --no-dependencies -o grokmap.vsix"
+    "package": "npm run compile && vsce package --no-dependencies -o grokmap.vsix",
+    "lint": "eslint ."
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
     "@types/vscode": "~1.90.0",
     "@vscode/vsce": "^4.1.1",
-    "typescript": "~5.9.0"
+    "eslint": "^9.39.5",
+    "typescript": "~5.9.0",
+    "typescript-eslint": "^8.74.0"
   },
   "capabilities": {
     "untrustedWorkspaces": {

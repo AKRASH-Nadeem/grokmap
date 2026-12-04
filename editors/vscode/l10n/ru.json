@@ -176,7 +176,7 @@
   "Or run it yourself, then press {refresh}:": "Или запустите сами, а затем нажмите {refresh}:",
   "Other AI": "Другой ИИ",
   "Partly": "Частично",
-  "Partly there": "Почти",
+  "Partly there": "Частично",
   "Pass score": "Проходной балл",
   "Paste it into any AI chat": "Вставьте в любой ИИ-чат",
   "People": "Люди",
@@ -450,5 +450,9 @@
   "{pct} of the code was written by AI": "{pct} кода написано ИИ",
   "{pct} of the repository was written by AI": "{pct} репозитория написано ИИ",
   "{pct} understood": "понято {pct}",
-  "{period}: {ai} by AI, {human} by people": "{period}: {ai} от ИИ, {human} от людей"
+  "{period}: {ai} by AI, {human} by people": "{period}: {ai} от ИИ, {human} от людей",
+  "Copied": "Скопировано",
+  "{name} isn't a git repository. Choose the folder that contains .git.": "{name} — не git-репозиторий. Выберите папку, в которой есть .git.",
+  "a person": "человек",
+  "an AI agent": "ИИ-агент"
 }

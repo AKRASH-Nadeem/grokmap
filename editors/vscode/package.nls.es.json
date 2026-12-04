@@ -21,7 +21,7 @@
   "walkthrough.title": "Primeros pasos con Grok-map",
   "walkthrough.description": "Encuentra el código escrito por IA que nadie de tu equipo entiende y arréglalo con un quiz de 2 minutos.",
   "walkthrough.install.title": "Instalar la herramienta Grok-map",
-  "walkthrough.install.description": "Grok-map lee tu historial de git con una pequeña herramienta de línea de comandos. Un clic la instala con uv o pip.\n[Instalar por mí](command:grokmap.installCli)",
+  "walkthrough.install.description": "Grok-map lee tu historial de git con una pequeña herramienta de línea de comandos. Un clic la instala con uv o pip.\n[Instalarlo automáticamente](command:grokmap.installCli)",
   "walkthrough.repo.title": "Elegir un repositorio",
   "walkthrough.repo.description": "Abre el panel de Grok-map y elige cualquier repositorio git. No hace falta que esté abierto como carpeta.\n[Elegir un repositorio](command:grokmap.chooseRepo)",
   "walkthrough.quiz.title": "Haz tu primer quiz",

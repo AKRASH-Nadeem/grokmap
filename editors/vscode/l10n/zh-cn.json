@@ -375,5 +375,9 @@
   "{pct} of the code was written by AI": "{pct} 的代码由 AI 编写",
   "{pct} of the repository was written by AI": "仓库中 {pct} 的代码由 AI 编写",
   "{pct} understood": "已理解 {pct}",
-  "{period}: {ai} by AI, {human} by people": "{period}：AI 编写 {ai}，人工编写 {human} 行"
+  "{period}: {ai} by AI, {human} by people": "{period}：AI 编写 {ai}，人工编写 {human} 行",
+  "Copied": "已复制",
+  "{name} isn't a git repository. Choose the folder that contains .git.": "{name} 不是 git 仓库。请选择包含 .git 的文件夹。",
+  "a person": "人",
+  "an AI agent": "AI 代理"
 }

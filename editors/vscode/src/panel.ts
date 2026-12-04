@@ -19,6 +19,7 @@ import {
   TrendView,
   BranchView,
   DiffJson,
+  CLI_REQUIREMENT,
   MIN_CLI,
   ProgressJson,
   ProgressView,
@@ -54,7 +55,8 @@ import {
 
 const REPO_KEY = "grokmap.repo";
 const RECENT_KEY = "grokmap.recentRepos";
-const PASS_SCORE = 0.7;
+/** Until the CLI says otherwise (mark --json), the default pass score. */
+const DEFAULT_PASS_SCORE = 0.7;
 
 type Phase = "norepo" | "loading" | "nocli" | "error" | "ready";
 
@@ -376,8 +378,13 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     if (picked?.[0]) await this.useRepo(picked[0].fsPath);
   }
 
+  /** Bumped on every load, so a slow repository's answer can't overwrite a newer load's. */
+  private generation = 0;
+  /** Until this time, ledger-watcher reloads are skipped: the panel just wrote the ledger and reloads itself. */
+  quietUntil = 0;
+
   async load(): Promise<void> {
-    const task = this.doLoad();
+    const task = this.doLoad(++this.generation);
     this.loading = task;
     try {
       await task;
@@ -386,7 +393,8 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     }
   }
 
-  private async doLoad(): Promise<void> {
+  private async doLoad(gen: number): Promise<void> {
+    const stale = () => gen !== this.generation;
     const repoPath = this.state.repo?.path ?? (this.closed ? undefined : this.currentRepo());
     const base = {
       recent: this.recent(),
@@ -417,6 +425,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
         .catch(() => undefined);
       const branch = this.loadBranch(repoPath);
       const out = await run(["status", "--json"], repoPath, undefined, 180_000);
+      if (stale()) return;
       this.status = JSON.parse(out) as StatusJson;
       const at = new Date().toISOString();
       this.set({ phase: "ready", dash: this.buildDash(), error: undefined, install: undefined, updated: at, refreshing: false });
@@ -426,10 +435,15 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       const progress = run(["progress", "--json", "--weeks", "12"], repoPath, undefined, 180_000)
         .then((p) => progressView(JSON.parse(p) as ProgressJson))
         .catch(() => undefined);
-      this.set({ trend: await trend, branch: await branch });
-      this.set({ progress: await progress });
+      const [t, b] = [await trend, await branch];
+      if (stale()) return;
+      this.set({ trend: t, branch: b });
+      const pr = await progress;
+      if (stale()) return;
+      this.set({ progress: pr });
       await this.followEditor();
     } catch (err) {
+      if (stale()) return;
       this.state.refreshing = false;
       if (isMissing(err)) this.set({ phase: "nocli", error: undefined });
       else {
@@ -437,7 +451,9 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
         const notGit = /not a git repository|not inside a git repository/i.test(text);
         this.set({
           phase: "error",
-          error: notGit ? `${repo.name} isn't a git repository. Choose the folder that contains .git.` : text.split("\n").slice(-3).join("\n"),
+          error: notGit
+            ? tr("{name} isn't a git repository. Choose the folder that contains .git.", { name: repo.name })
+            : text.split("\n").slice(-3).join("\n"),
         });
       }
     }
@@ -782,7 +798,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
         break;
       case "copy":
         await vscode.env.clipboard.writeText(String(m.text));
-        vscode.window.setStatusBarMessage("Copied", 2000);
+        vscode.window.setStatusBarMessage(tr("Copied"), 2000);
         break;
 
       case "openInEditor":
@@ -956,7 +972,8 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
 
   private async finish(grades: Grade[], method: Mode): Promise<void> {
     const score = averageScore(grades);
-    this.setQuiz({ phase: "done", grades, score, verdict: verdict(score, PASS_SCORE), message: undefined, saved: undefined, committed: undefined, canCommit: false });
+    const pass = this.state.settings?.passScore ?? DEFAULT_PASS_SCORE;
+    this.setQuiz({ phase: "done", grades, score, verdict: verdict(score, pass), message: undefined, saved: undefined, committed: undefined, canCommit: false });
     // the ledger counts any record below the pass score as skimmed, so a zero isn't recorded
     if (score > 0) await this.record(score, this.state.quiz?.model ?? "VS Code's AI", method);
     else this.setQuiz({ saved: tr("Nothing was recorded, so this code still counts as unchecked.") });
@@ -967,7 +984,12 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     if (!repo) return;
     const how = method === "quiz" ? "quiz" : "explanation";
     try {
-      await run(markArgs(this.targets, score, `${how} in the VS Code panel, graded by ${modelName}`, method), repo);
+      this.quietUntil = Date.now() + 5_000; // we reload below; the ledger watcher needn't
+      const out = await run([...markArgs(this.targets, score, `${how} in the VS Code panel, graded by ${modelName}`, method), "--json"], repo);
+      // the ledger's own verdict, with the repository's pass score, not the default
+      const recorded = JSON.parse(out) as { state?: string };
+      if (recorded.state === "understood") this.setQuiz({ verdict: "understood" });
+      else if (recorded.state === "skimmed") this.setQuiz({ verdict: score > 0 ? "partly" : "not-yet" });
       const lines = totalLines(this.targets);
       this.setQuiz({ saved: tn(lines, "Saved to the ledger for {n} line.", "Saved to the ledger for {n} lines."), canCommit: true });
       void vscode.commands.executeCommand("setContext", "grokmap.quizDone", true);
@@ -1049,7 +1071,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     let installed = false;
     if ((await tryRun("uv", ["--version"], 20_000)).ok) {
       step(tr("Installing Grok-map with {tool}…", { tool: "uv" }));
-      installed = (await tryRun("uv", ["tool", "install", "--upgrade", "grokmap"])).ok;
+      installed = (await tryRun("uv", ["tool", "install", "--upgrade", CLI_REQUIREMENT])).ok;
       candidates.push("grokmap", "uvx grokmap");
     }
     if (!installed) {
@@ -1057,10 +1079,10 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
       for (const py of pythons) {
         if (!(await tryRun(py, ["--version"], 20_000)).ok) continue;
         step(tr("Installing Grok-map with {tool}…", { tool: `pip (${py})` }));
-        let r = await tryRun(py, ["-m", "pip", "install", "--user", "--upgrade", "grokmap"]);
+        let r = await tryRun(py, ["-m", "pip", "install", "--user", "--upgrade", CLI_REQUIREMENT]);
         if (!r.ok && /externally.managed/i.test(r.out) && (await tryRun("pipx", ["--version"], 20_000)).ok) {
           step(tr("Installing Grok-map with {tool}…", { tool: "pipx" }));
-          r = await tryRun("pipx", ["install", "--force", "grokmap"]);
+          r = await tryRun("pipx", ["install", "--force", CLI_REQUIREMENT]);
         }
         installed = r.ok;
         candidates.push("grokmap", `${py} -m grokmap`);

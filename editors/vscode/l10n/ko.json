@@ -167,7 +167,7 @@
   "Or run it yourself, then press {refresh}:": "또는 직접 실행한 다음 {refresh}을(를) 누르세요:",
   "Other AI": "기타 AI",
   "Partly": "부분 정답",
-  "Partly there": "거의 다 왔어요",
+  "Partly there": "부분적으로",
   "Pass score": "통과 점수",
   "Paste it into any AI chat": "아무 AI 채팅에나 붙여넣기",
   "People": "사람",
@@ -375,5 +375,9 @@
   "{pct} of the code was written by AI": "코드의 {pct}를 AI가 작성",
   "{pct} of the repository was written by AI": "저장소의 {pct}를 AI가 작성",
   "{pct} understood": "{pct} 이해함",
-  "{period}: {ai} by AI, {human} by people": "{period}: AI {ai}, 사람 {human}줄"
+  "{period}: {ai} by AI, {human} by people": "{period}: AI {ai}, 사람 {human}줄",
+  "Copied": "복사됨",
+  "{name} isn't a git repository. Choose the folder that contains .git.": "{name}은(는) git 저장소가 아닙니다. .git이 있는 폴더를 선택하세요.",
+  "a person": "사람",
+  "an AI agent": "AI 에이전트"
 }

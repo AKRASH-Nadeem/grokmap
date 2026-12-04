@@ -24,6 +24,7 @@ import {
   gradePrompt,
   handoffPrompt,
   markArgs,
+  parseCommand,
   parseJsonReply,
   questionCount,
   questionPrompt,
@@ -365,4 +366,22 @@ test("tool version: older ones are flagged, unknown ones aren't", () => {
   assert.ok(!isOlder("garbage", "0.7.2"));
   assert.ok(isUnknownCommand("grokmap: error: argument cmd: invalid choice: 'config' (choose from status, report)"));
   assert.ok(!isUnknownCommand("grokmap: error: not a git repository"));
+});
+
+test("grokmap.command: quoted paths with spaces, and a path that exists as typed", () => {
+  assert.deepEqual(parseCommand("grokmap", () => false), ["grokmap"]);
+  assert.deepEqual(parseCommand("uvx grokmap", () => false), ["uvx", "grokmap"]);
+  assert.deepEqual(parseCommand('"C:\\Program Files\\Python312\\python.exe" -m grokmap', () => false), [
+    "C:\\Program Files\\Python312\\python.exe",
+    "-m",
+    "grokmap",
+  ]);
+  const exe = "C:\\Users\\Jane Doe\\AppData\\Roaming\\Python\\Scripts\\grokmap.exe";
+  assert.deepEqual(parseCommand(exe, (p) => p === exe), [exe]);
+  assert.deepEqual(parseCommand("   ", () => false), ["grokmap"]);
+});
+
+test("the verdict follows the repository's pass score", () => {
+  assert.equal(verdict(0.75, 0.9), "partly");
+  assert.equal(verdict(0.75, 0.7), "understood");
 });

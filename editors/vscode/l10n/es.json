@@ -101,7 +101,7 @@
   "Ignore: leave it out of Grok-map": "Ignorar: dejarlo fuera de Grok-map",
   "Ignored": "Ignorados",
   "Improve this translation": "Mejorar esta traducción",
-  "Install for me": "Instalar por mí",
+  "Install for me": "Instalarlo automáticamente",
   "Installed somewhere else? Set the path in {settings}, or {uvx}. Now using {command}.": "¿Lo instalaste en otro lugar? Indica la ruta en {settings}, o {uvx}. Ahora se usa {command}.",
   "Installing Grok-map with {tool}…": "Instalando Grok-map con {tool}…",
   "It's added to exclude in .grokmap.toml, so it no longer counts anywhere. Commit that file so your team skips it too. Undo with: {command}": "Se añade a exclude en .grokmap.toml, así que deja de contar en todas partes. Haz commit de ese archivo para que tu equipo también lo omita. Para deshacerlo: {command}",
@@ -170,7 +170,7 @@
   "Or run it yourself, then press {refresh}:": "O ejecútalo tú y luego pulsa {refresh}:",
   "Other AI": "Otra IA",
   "Partly": "En parte",
-  "Partly there": "Casi",
+  "Partly there": "En parte",
   "Pass score": "Puntuación para aprobar",
   "Paste it into any AI chat": "Pégalo en cualquier chat de IA",
   "People": "Personas",
@@ -400,5 +400,9 @@
   "{pct} of the code was written by AI": "El {pct} del código lo escribió la IA",
   "{pct} of the repository was written by AI": "El {pct} del repositorio lo escribió la IA",
   "{pct} understood": "{pct} entendido",
-  "{period}: {ai} by AI, {human} by people": "{period}: {ai} por IA, {human} por personas"
+  "{period}: {ai} by AI, {human} by people": "{period}: {ai} por IA, {human} por personas",
+  "Copied": "Copiado",
+  "{name} isn't a git repository. Choose the folder that contains .git.": "{name} no es un repositorio git. Elige la carpeta que contiene .git.",
+  "a person": "una persona",
+  "an AI agent": "un agente de IA"
 }

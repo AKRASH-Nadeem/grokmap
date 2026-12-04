@@ -170,7 +170,7 @@
   "Or run it yourself, then press {refresh}:": "या इसे ख़ुद चलाएँ, फिर {refresh} दबाएँ:",
   "Other AI": "अन्य AI",
   "Partly": "आंशिक",
-  "Partly there": "लगभग पहुँच गए",
+  "Partly there": "आंशिक रूप से",
   "Pass score": "पास स्कोर",
   "Paste it into any AI chat": "किसी भी AI चैट में पेस्ट करें",
   "People": "लोग",
@@ -400,5 +400,9 @@
   "{pct} of the code was written by AI": "{pct} कोड AI ने लिखा",
   "{pct} of the repository was written by AI": "रिपॉज़िटरी का {pct} AI ने लिखा",
   "{pct} understood": "{pct} समझा गया",
-  "{period}: {ai} by AI, {human} by people": "{period}: {ai} AI से, {human} लोगों से"
+  "{period}: {ai} by AI, {human} by people": "{period}: {ai} AI से, {human} लोगों से",
+  "Copied": "कॉपी हो गया",
+  "{name} isn't a git repository. Choose the folder that contains .git.": "{name} git रिपॉज़िटरी नहीं है। वह फ़ोल्डर चुनें जिसमें .git है।",
+  "a person": "एक व्यक्ति",
+  "an AI agent": "एक AI एजेंट"
 }

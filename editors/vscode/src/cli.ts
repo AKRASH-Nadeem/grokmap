@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import * as vscode from "vscode";
+import { parseCommand } from "./panelModel";
 
 export function config(): vscode.WorkspaceConfiguration {
   return vscode.workspace.getConfiguration("grokmap");
@@ -8,14 +9,13 @@ export function config(): vscode.WorkspaceConfiguration {
 export type RunError = NodeJS.ErrnoException & { stderr?: string };
 
 /** Run the grokmap CLI (or whatever grokmap.command says) and return its stdout. */
-export function run(args: string[], cwd: string, stdin?: string, timeout = 60_000): Promise<string> {
-  const command = config().get<string>("command", "grokmap").trim() || "grokmap";
-  const [exe, ...pre] = command.split(/\s+/);
+export function run(args: string[], cwd: string, stdin?: string, timeout = 60_000, signal?: AbortSignal): Promise<string> {
+  const [exe, ...pre] = parseCommand(config().get<string>("command", "grokmap"));
   return new Promise((resolve, reject) => {
     const child = execFile(
       exe,
       [...pre, ...args],
-      { cwd, maxBuffer: 64 * 1024 * 1024, timeout, windowsHide: true },
+      { cwd, maxBuffer: 64 * 1024 * 1024, timeout, windowsHide: true, signal },
       (err, stdout, stderr) => {
         if (err) {
           (err as RunError).stderr = stderr;

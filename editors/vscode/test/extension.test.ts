@@ -9,6 +9,10 @@ import { test } from "node:test";
 
 const repo = process.env.GROKMAP_TEST_REPO;
 const file = process.env.GROKMAP_TEST_FILE;
+// CI sets GROKMAP_REQUIRE_E2E=1: there a missing test repository is a failure, not a quiet skip
+if (process.env.GROKMAP_REQUIRE_E2E === "1" && (!repo || !file)) {
+  throw new Error("GROKMAP_REQUIRE_E2E=1 but GROKMAP_TEST_REPO / GROKMAP_TEST_FILE are not set");
+}
 
 test("paints the gutter from grokmap lines, and follows unsaved edits", { skip: !repo || !file }, async () => {
   const fsPath = path.join(repo!, file!);

@@ -335,6 +335,7 @@ def render_markdown(targets: list[Target], who: str, truncated: bool, n_question
 def render_json(targets: list[Target], who: str, truncated: bool, empty: str | None = None) -> str:
     return json.dumps(
         {
+            "schema_version": 1,
             "who": who,
             "truncated": truncated,
             **({"nothing_reason": empty} if not targets and empty else {}),

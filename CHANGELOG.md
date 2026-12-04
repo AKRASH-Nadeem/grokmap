@@ -42,6 +42,14 @@ Changes for 0.8.0. The ledger now means what it says: a result can only be recor
 - **Packaging.** Images and links in the PyPI description point at GitHub, `grokmap-mcp` has its licence file and full metadata, Python 3.14 is tested, the Docker image runs as a non-root user, and the Claude Code plugin lives in `plugins/grokmap/` (installs no longer copy the whole repository) and pins its MCP server to the same version.
 - `scripts/apply-bundle.bat N` replaces the numbered push scripts (maintainers only).
 
+- **VS Code extension.**
+  - The quiz result shows the ledger's own verdict, using your repository's pass score (it assumed 0.7). `grokmap mark --json` reports it, and every `--json` output carries a `schema_version`.
+  - The gutter and panel refresh after commits, checkouts and pulls, not only when the ledger changes.
+  - Less background work: it activates in workspaces with a git repository, leaves files outside a repository alone (no "install the CLI" toast there), waits 1.5 s after typing, stops an outdated `grokmap lines` call when you type again, ignores results for an older version of the file, and doesn't reload twice after its own quiz. A slow repository's dashboard can't overwrite a newer one.
+  - `grokmap.command` accepts quoted paths with spaces, or a path that exists as typed.
+  - The panel installs a compatible CLI (`grokmap>=0.8,<0.9`) and needs 0.8.0 or newer.
+  - The remaining English strings are translated; German uses "Sie" throughout; "Partly there" no longer reads as "almost done"; the Spanish install button says "Instalarlo automáticamente". Listed in the Marketplace's AI category.
+
 ### Fixed
 
 - Understanding is never recorded for an AI agent's identity. When git's user is, say, `noreply@anthropic.com`, `mark`, `quiz_brief` and `record_understanding` ask for the person's email instead.
