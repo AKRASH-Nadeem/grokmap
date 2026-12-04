@@ -65,9 +65,24 @@ function output(): vscode.OutputChannel {
   return (channel ??= vscode.window.createOutputChannel("Grok-map setup"));
 }
 
+/**
+ * Settings put in front of every git call the panel makes, like the CLI's SAFE_CONFIG: a repository
+ * can't make them run its own programs (an fsmonitor hook, an external diff tool) or reformat the
+ * output. "Commit to git" still runs your own commit hooks, as any commit you make yourself would.
+ */
+export const GIT_SAFE = [
+  "-c", "core.fsmonitor=false",
+  "-c", "diff.external=",
+  "-c", "color.ui=never",
+  "-c", "log.showSignature=false",
+  "-c", "core.quotePath=false",
+]; // prettier-ignore
+
 function git(args: string[], cwd: string): Promise<string> {
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_ATTR_NOSYSTEM: "1", GIT_OPTIONAL_LOCKS: "0" };
+  delete env.GIT_EXTERNAL_DIFF;
   return new Promise((resolve, reject) =>
-    execFile("git", args, { cwd, timeout: 60_000, windowsHide: true }, (err, stdout, stderr) => {
+    execFile("git", [...GIT_SAFE, ...args], { cwd, env, timeout: 60_000, windowsHide: true }, (err, stdout, stderr) => {
       if (err) {
         (err as Error & { stderr?: string }).stderr = stderr;
         reject(err);
