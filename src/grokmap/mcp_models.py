@@ -6,15 +6,21 @@ Models allow extra keys: a newer grokmap can add a field without breaking an old
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 Risk = Literal["none", "low", "medium", "high", "very high"]
 
 
 class _Model(BaseModel):
     model_config = ConfigDict(extra="allow")
+
+    @model_serializer(mode="wrap")
+    def _drop_none(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        # leave out fields that don't apply (a path that wasn't found has no risk): a 20,000-path call
+        # otherwise sends megabytes of nulls
+        return {k: v for k, v in handler(self).items() if v is not None}
 
 
 class LineStats(_Model):
@@ -46,7 +52,9 @@ class RepoStatus(_Model):
     head: str = Field(description="Commit scanned (short SHA).")
     risk: Risk = Field(description="Overall risk level for the repository.")
     total: LineStats
-    critical_paths: LineStats | None = Field(description="Same numbers for critical paths only; null if none are configured.")
+    critical_paths: LineStats | None = Field(
+        default=None, description="Same numbers for critical paths only; left out if none are configured."
+    )
     riskiest_files: list[RiskyFile] = Field(description="Files with the most comprehension debt, worst first.")
 
 
@@ -123,8 +131,8 @@ class QuizBrief(_Model):
 class RecordResult(_Model):
     recorded: int = Field(description="Files recorded.")
     who: str
-    score: float | None
-    counts_as: str | None = Field(description="understood, or skimmed for low scores and reviews.")
+    score: float | None = None
+    counts_as: str | None = Field(default=None, description="understood, or skimmed for low scores and reviews.")
     lines: int
     files: list[str]
     ledger: str = Field(description="Ledger file that was appended to.")

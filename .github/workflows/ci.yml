@@ -26,6 +26,19 @@ jobs:
       - run: ruff format --check src tests scripts
       - run: pytest -q
 
+  mcp-lowest:
+    # the oldest MCP SDK pyproject.toml allows must still work
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: python -m pip install uv
+      - run: uv pip install --system --resolution lowest-direct -e ".[dev]"
+      - run: python -c "import mcp, importlib.metadata as m; print('mcp', m.version('mcp'))"
+      - run: pytest -q tests/test_mcp_server.py tests/test_agent_tools.py
+
   dogfood:
     # run the action on this repository itself
     runs-on: ubuntu-latest

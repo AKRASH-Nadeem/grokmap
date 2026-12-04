@@ -7,6 +7,8 @@ Every function takes `repo`, a path anywhere inside a git repository (default: c
 from __future__ import annotations
 
 import json
+import threading
+from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -57,6 +59,62 @@ def _shallow(root: Path, out: dict) -> dict:
     return out
 
 
+# One scan per repository at a time. An agent that times out and retries waits on the scan that is
+# already running instead of starting another (each retry used to add another set of git blames).
+_scan_lock = threading.Lock()
+_scans: dict[str, Future] = {}
+_progress: dict[str, tuple[int, int]] = {}
+_listeners: dict[str, list] = {}
+_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="grokmap-scan")
+
+
+def shared_scan(root: Path, cfg: Config, only: set[str] | None = None):
+    """scan_repo, shared between concurrent callers. Partial scans (`only`) aren't shared."""
+    key = str(root)
+    if only is not None:
+        return scan_repo(root, cfg, only=only, progress=lambda d, t: _report(key, d, t))
+    with _scan_lock:
+        fut = _scans.get(key)
+        if fut is None or fut.done():
+            fut = _pool.submit(scan_repo, root, cfg, True, lambda d, t: _report(key, d, t))
+            _scans[key] = fut
+    return fut.result()
+
+
+def _report(key: str, done: int, total: int) -> None:
+    _progress[key] = (done, total)
+    for listener in list(_listeners.get(key, [])):
+        try:
+            listener(done, total)
+        except Exception:  # a progress listener must never break the scan
+            pass
+
+
+def scan_progress(root: Path) -> tuple[int, int] | None:
+    """(files done, files in total) of the scan of this repository, if one has run in this process."""
+    return _progress.get(str(root))
+
+
+def listen(root: Path, listener) -> None:
+    _listeners.setdefault(str(root), []).append(listener)
+
+
+def unlisten(root: Path, listener) -> None:
+    try:
+        _listeners.get(str(root), []).remove(listener)
+    except ValueError:
+        pass
+
+
+def warm(path: Path) -> None:
+    """Scan in the background when the server starts, so the first question is answered from the cache."""
+    try:
+        root = gitutil.repo_root(path)
+        shared_scan(root, load_config(root))
+    except Exception:  # best effort: the real call reports any problem
+        pass
+
+
 def _root(repo: str | None) -> tuple[Path, Config]:
     root = gitutil.repo_root(Path(repo or ".").resolve())
     return root, load_config(root)
@@ -93,7 +151,7 @@ def _stats_dict(st: Stats) -> dict:
 def repo_status(repo: str | None = None, top: int = 10) -> dict:
     """Whole-repository summary: debt, AI share, who understands what, riskiest files."""
     root, cfg = _root(repo)
-    scan = scan_repo(root, cfg)
+    scan = shared_scan(root, cfg)
     res = evaluate(scan, load_ledger(root), cfg)
     risky = sorted(((p, s) for p, s in res.files.items() if s.debt > 0), key=lambda x: -x[1].debt)[:top]
     return _shallow(
@@ -131,7 +189,7 @@ def comprehension_risk(paths: list[str], repo: str | None = None) -> dict:
         else:
             wanted[raw] = [t for t in tracked if (t == p or t.startswith(p + "/")) and cfg.is_included(t)]
     every = {f for files in wanted.values() for f in files}
-    scan = scan_repo(root, cfg, only=every)
+    scan = shared_scan(root, cfg, only=every)
     res = evaluate(scan, load_ledger(root), cfg)
 
     results = []
@@ -201,10 +259,12 @@ def quiz_brief(
     repo: str | None = None,
 ) -> dict:
     """The lines a person has not yet shown they understand, plus the rules for running the quiz."""
+    if uncommitted and diff_base:
+        raise ValueError("pass uncommitted=true or diff_base, not both: uncommitted is your working copy, diff_base a branch")
     root, cfg = _root(repo)
     who = check_person(_clean(who, 200) or gitutil.current_user(root), cfg.ai_patterns)
     diff_mode = bool(uncommitted or diff_base)
-    scan = None if diff_mode else scan_repo(root, cfg)
+    scan = None if diff_mode else shared_scan(root, cfg)
     norm_paths = [_norm(p, root) for p in (paths or [])]
     try:
         check_paths(root, norm_paths, diff_mode, diff_base, False)
@@ -415,6 +475,9 @@ def pr_comprehension(base: str = "origin/main", repo: str | None = None) -> dict
     try:
         delta = prdiff.compute(root, cfg, base)
     except gitutil.GitError as exc:
+        reason = str(exc)
+        if base.startswith("-") or "not a valid revision" in reason:
+            raise ValueError(f"not a branch or commit: {base!r}") from exc
         raise ValueError(f"cannot compare with '{base}': fetch it first (git fetch origin) or pass another base") from exc
     data = prdiff.to_json(delta)
     data["markdown"] = prdiff.render_markdown(delta)

@@ -6,10 +6,18 @@ Run with `grokmap mcp` (stdio). Needs the optional dependency: pip install "grok
 from __future__ import annotations
 
 import argparse
+import asyncio
 import functools
+import inspect
 import os
+import threading
+import time
+import typing
+import warnings
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import unquote, urlparse
+from urllib.request import url2pathname
 
 from grokmap import __version__, agent_tools, gitutil
 
@@ -37,6 +45,9 @@ then call record_understanding with the brief's quiz_id.
 understanding for code because you wrote it. The ledger is about people.
 - For a branch or pull request, pr_comprehension summarizes the AI-written lines it adds and how many anyone understands.
 All tools are local: they read git history and the repository's .grokmap/ledger.jsonl, and make no network calls.
+Every tool takes repo=: an absolute path inside the project. Without it the server uses its own folder, or the \
+folder your client shares as a root. The first scan of a big repository can take a minute: if a tool says it is \
+still scanning, wait about 15 seconds and call it again.
 """
 
 READ = mcp_types.ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -66,17 +77,126 @@ def check_repo(repo: str | None) -> None:
         )
 
 
-def friendly(fn):
-    """Turn expected failures (bad path, unknown branch, not a repo) into a clear message for the agent."""
+BUDGET_SECONDS = float(os.environ.get("GROKMAP_MCP_BUDGET", "45"))
 
-    @functools.wraps(fn)
-    def wrapper(*args, **kwargs):
+
+def _git_root(path: Path) -> Path | None:
+    try:
+        return gitutil.repo_root(path)
+    except (gitutil.GitError, OSError):
+        return None
+
+
+def _caps(ctx: Context | None):
+    """The client's capabilities, or None (no context, or called outside a request, as in tests)."""
+    try:
+        return ctx.client_capabilities if ctx is not None else None
+    except Exception:
+        return None
+
+
+async def _client_roots(ctx: Context | None) -> list[Path]:
+    """The folders the client says it's working in (MCP roots), as local paths."""
+    caps = _caps(ctx)
+    if caps is None or caps.roots is None:
+        return []
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # roots are deprecated in newer protocol versions, still widely sent
+            result = await ctx.session.list_roots()  # type: ignore[union-attr]
+    except Exception:
+        return []
+    out = []
+    for root in result.roots:
+        uri = urlparse(str(root.uri))
+        if uri.scheme == "file":
+            out.append(Path(url2pathname(unquote(uri.path) if os.name != "nt" else uri.path)))
+    return out
+
+
+async def resolve_repo(ctx: Context | None, repo: str | None) -> str | None:
+    """The repository a call is about: `repo` if allowed, else the server's folder, else a client root."""
+    if repo:
         try:
-            check_repo(kwargs.get("repo"))
-            return fn(*args, **kwargs)
-        except (ValueError, FileNotFoundError, gitutil.GitError) as exc:
+            check_repo(repo)
+            return repo
+        except ValueError:
+            roots = [r.resolve() for r in await _client_roots(ctx)]
+            target = Path(repo).resolve()
+            if any(target == r or target.is_relative_to(r) for r in roots):
+                return repo
+            raise
+    if _git_root(Path.cwd()) is not None:
+        return None
+    for root in await _client_roots(ctx):
+        found = _git_root(root)
+        if found is not None:
+            allowed_roots().append(found.resolve())
+            return str(found)
+    raise ValueError(
+        f"No git repository at {os.getcwd()}. Pass repo='<absolute path to the project>', or start the server "
+        "in the project folder (the client's cwd or --directory setting)."
+    )
+
+
+def _progress_reporter(ctx: Context | None, loop: asyncio.AbstractEventLoop):
+    last = [0.0]
+
+    def report(done: int, total: int) -> None:
+        now = time.monotonic()
+        if _caps(ctx) is None or (now - last[0] < 1.0 and done < total):
+            return
+        last[0] = now
+        asyncio.run_coroutine_threadsafe(ctx.report_progress(done, total, "blaming files"), loop)
+
+    return report
+
+
+def friendly(fn):
+    """Run a tool off the event loop with a time budget, and turn expected failures into clear messages.
+
+    The wrapped tool also takes the MCP context: the repository comes from `repo`, the server's folder
+    or the client's roots; scan progress is reported; and when a first scan of a big repository takes
+    longer than the budget, the call ends with a "still scanning" message while the scan carries on
+    (and saves its work) in the background.
+    """
+    sig = inspect.signature(fn)
+
+    async def wrapper(*args, ctx: Context | None = None, **kwargs):
+        try:
+            bound = sig.bind(*args, **kwargs)
+            bound.apply_defaults()
+            if "repo" in bound.arguments:
+                bound.arguments["repo"] = await resolve_repo(ctx, bound.arguments["repo"])
+            repo = bound.arguments.get("repo")
+            root = _git_root(Path(repo) if repo else Path.cwd())
+            loop = asyncio.get_running_loop()
+            report = _progress_reporter(ctx, loop)
+            if root is not None:
+                agent_tools.listen(root, report)
+            try:
+                fut = loop.run_in_executor(None, functools.partial(fn, *bound.args, **bound.kwargs))
+                return await asyncio.wait_for(asyncio.shield(fut), BUDGET_SECONDS)
+            except TimeoutError:
+                done, total = (agent_tools.scan_progress(root) if root else None) or (0, 0)
+                where = f" ({done:,} of {total:,} files so far)" if total else ""
+                raise ToolError(
+                    f"Still scanning this repository for the first time{where}. The scan keeps running and saves its "
+                    "progress; call this tool again in about 15 seconds (retry_after_s=15)."
+                ) from None
+            finally:
+                if root is not None:
+                    agent_tools.unlisten(root, report)
+        except (ValueError, OSError, gitutil.GitError) as exc:
             raise ToolError(str(exc)) from None
 
+    functools.update_wrapper(wrapper, fn)
+    del wrapper.__wrapped__  # the SDK must see the wrapper's own signature, with ctx
+    hints = typing.get_type_hints(fn, include_extras=True)
+    params = [p.replace(annotation=hints.get(p.name, p.annotation)) for p in sig.parameters.values()]
+    ctx_param = inspect.Parameter("ctx", inspect.Parameter.KEYWORD_ONLY, default=None, annotation=Context | None)
+    wrapper.__signature__ = sig.replace(parameters=[*params, ctx_param], return_annotation=hints.get("return"))  # type: ignore[attr-defined]
+    wrapper.__annotations__ = {**hints, "ctx": Context | None}
     return wrapper
 
 
@@ -234,10 +354,10 @@ async def record_understanding(
     Returns {"recorded", "who", "score", "counts_as" (understood, or skimmed for low scores and reviews),
     "files", "lines", "ledger" (its path), "reminder"}."""
     try:
-        check_repo(repo)
+        repo = await resolve_repo(ctx, repo)
         plan = agent_tools.plan_record(paths, score, method, who, note, repo, quiz_id)
         confirmed: bool | None = False
-        caps = ctx.client_capabilities if ctx is not None else None
+        caps = _caps(ctx)
         if caps is not None and caps.elicitation is not None:
             files = f"{plan['files']} file{'s' if plan['files'] != 1 else ''}"
             answer = await ctx.elicit(  # type: ignore[union-attr]
@@ -248,7 +368,7 @@ async def record_understanding(
                 raise ValueError("not recorded: the person did not confirm")
             confirmed = True
         return m.RecordResult.model_validate(agent_tools.commit_record(plan, f"mcp:{_client_name(ctx)}", confirmed))
-    except (ValueError, FileNotFoundError, gitutil.GitError) as exc:
+    except (ValueError, OSError, gitutil.GitError) as exc:
         raise ToolError(str(exc)) from None
 
 
@@ -298,11 +418,19 @@ def quiz_me() -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(prog="grokmap-mcp", description="Grok-map's MCP server (stdio).")
+    ap = argparse.ArgumentParser(
+        prog="grokmap-mcp",
+        description="Grok-map's MCP server. It talks MCP over stdio, so run it from your MCP client, not by hand.",
+        epilog='Configure it in your client, for example: {"command": "uvx", "args": ["grokmap-mcp"], "cwd": "/path/to/project"}. '
+        "Tools read the repository in the server's folder unless an agent passes repo=; see "
+        "https://github.com/Aadithya-kl/grokmap#mcp-server",
+    )
     ap.add_argument("--version", action="version", version=f"grokmap-mcp {__version__}")
     ap.add_argument("--allow-repo", action="append", default=[], metavar="PATH", help="also allow repositories under PATH")
     args = ap.parse_args(argv)
     allowed_roots().extend(Path(p).resolve() for p in args.allow_repo)
+    if _git_root(Path.cwd()) is not None:
+        threading.Thread(target=agent_tools.warm, args=(Path.cwd(),), name="grokmap-warm", daemon=True).start()
     server.run("stdio")
 
 

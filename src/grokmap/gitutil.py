@@ -60,23 +60,44 @@ def _filter_overrides(cwd: Path, env: dict[str, str]) -> list[str]:
     return _filter_cache[key]
 
 
-def run_git(args: list[str], cwd: Path, input_text: str | None = None, check: bool = True, safe: bool = True) -> str:
+def git_timeout() -> float:
+    """Seconds one git call may take (GROKMAP_GIT_TIMEOUT, default 120): a hung blame mustn't hang grokmap."""
+    try:
+        return max(1.0, float(os.environ.get("GROKMAP_GIT_TIMEOUT", "120")))
+    except ValueError:
+        return 120.0
+
+
+def run_git(
+    args: list[str],
+    cwd: Path,
+    input_text: str | None = None,
+    check: bool = True,
+    safe: bool = True,
+    timeout: float | None = None,
+) -> str:
     env = dict(os.environ)
     env.setdefault("LC_ALL", "C")
     env["GIT_OPTIONAL_LOCKS"] = "0"
     env["GIT_ATTR_NOSYSTEM"] = "1"
     env.pop("GIT_EXTERNAL_DIFF", None)
     prefix = [*SAFE_CONFIG, *_filter_overrides(cwd, env)] if safe else []
-    proc = subprocess.run(
-        ["git", *prefix, *args],
-        cwd=str(cwd),
-        input=input_text,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        env=env,
-    )
+    try:
+        proc = subprocess.run(
+            ["git", *prefix, *args],
+            cwd=str(cwd),
+            input=input_text,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            timeout=timeout or git_timeout(),
+        )
+    except subprocess.TimeoutExpired:
+        raise GitError(
+            f"git {args[0] if args else ''} took longer than {timeout or git_timeout():.0f} s and was stopped"
+        ) from None
     if check and proc.returncode != 0:
         raise GitError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
     return proc.stdout
