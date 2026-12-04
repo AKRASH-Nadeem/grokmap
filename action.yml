@@ -98,9 +98,19 @@ runs:
         grokmap diff --base "origin/$BASE" --markdown > "$RUNNER_TEMP/grokmap-pr.md"
         cat "$RUNNER_TEMP/grokmap-pr.md" >> "$GITHUB_STEP_SUMMARY"
 
+    - name: Note that fork pull requests get no comment
+      # a pull request from a fork runs with a read-only token, so posting would fail with a 403
+      if: >-
+        github.event_name == 'pull_request' && inputs.comment == 'true' && steps.pr.outcome == 'success'
+        && github.event.pull_request.head.repo.full_name != github.repository
+      shell: bash
+      run: echo "::notice title=grokmap::Pull request from a fork, so no comment (its token is read-only). The table is in the job summary."
+
     - name: Comment on the pull request
-      if: github.event_name == 'pull_request' && inputs.comment == 'true' && steps.pr.outcome == 'success'
-      continue-on-error: true  # forks get a read-only token; the job summary still has the table
+      if: >-
+        github.event_name == 'pull_request' && inputs.comment == 'true' && steps.pr.outcome == 'success'
+        && github.event.pull_request.head.repo.full_name == github.repository
+      continue-on-error: true  # a token without pull-requests: write; the job summary still has the table
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
