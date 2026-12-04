@@ -285,14 +285,15 @@ def test_trend_uses_author_dates(repo):
 def test_trend_applies_excludes_to_non_ascii_paths_and_follows_renames(repo):
     (repo.root / ".grokmap.toml").write_text('[grokmap]\nexclude = ["données/**"]\n', encoding="utf-8")
     repo.write("données/x.py", "a = 1\nb = 2\n")
-    repo.write("src/ok.py", "c = 3\n")
+    body = "".join(f"value_{i} = {i}\n" for i in range(8))  # big enough that git sees the rename on any platform
+    repo.write("src/ok.py", body)
     repo.commit("add" + CLAUDE_TRAILER)
     repo.git("mv", "src/ok.py", "src/renamed.py")
-    repo.write("src/renamed.py", "c = 3\nd = 4\n")
+    repo.write("src/renamed.py", body + "extra = 9\n")
     repo.commit("rename and grow" + CLAUDE_TRAILER)
     _, buckets = _trend(repo.root)
-    # ok.py's line, then the one line added after the rename; données/ (2 more lines) is excluded
-    assert sum(b.ai for b in buckets) == 2
+    # ok.py's 8 lines, then the one line added after the rename; données/ (2 more lines) is excluded
+    assert sum(b.ai for b in buckets) == 9
 
 
 def test_trend_cache_is_incremental_and_survives_rewrites(repo):
