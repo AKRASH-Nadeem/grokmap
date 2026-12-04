@@ -51,12 +51,28 @@ def _next(d: date, by: str) -> date:
     return d + timedelta(days=7)
 
 
+_SINCE = re.compile(r"^\d+\s*(second|minute|hour|day|week|month|year)s?(\s+ago)?$", re.IGNORECASE)
+
+
+def check_since(since: str) -> str:
+    """`since` as git understands it: an ISO date (2026-01-31) or "N days/weeks/months/years ago"."""
+    text = since.strip()
+    if _SINCE.match(text):
+        return text
+    try:
+        datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return text
+    except ValueError:
+        pass
+    raise ValueError(f"since must be an ISO date (2026-01-31) or like '6 months ago', not {since!r}")
+
+
 def collect(root: Path, cfg: Config, by: str = "auto", since: str | None = None) -> tuple[str, list[Bucket]]:
     """Lines added per period, split into human and per-agent. Merge commits are skipped."""
     fmt = "%x1e%H%x00%an%x00%ae%x00%ct%x00%B%x1f"
     args = ["log", "--no-ext-diff", "--no-textconv", "--no-merges", "--numstat", "-M", f"--format={fmt}", "HEAD"]
     if since:
-        args.append(f"--since={since}")
+        args.append(f"--since={check_since(since)}")
     if gitutil.head_sha(root) is None:
         return "week", []
     out = gitutil.run_git(args, root)

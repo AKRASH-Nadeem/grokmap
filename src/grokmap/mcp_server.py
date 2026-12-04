@@ -174,9 +174,10 @@ def quiz_brief(
     that change, diff_base='main' for a whole branch, paths for specific code). Ask 2 to 6 questions one at a time,
     grade each 0, 0.5 or 1, then call record_understanding with record_with.paths and the mean grade.
 
-    Returns {"who", "nothing_to_quiz", "line_count", "truncated", "brief_markdown" (the code and quiz rules),
-    "record_with": {"tool", "paths", "method", "score"}}. If nothing_to_quiz is true, tell the person there is
-    nothing new for them to check. Read-only: nothing is recorded until you call record_understanding."""
+    Returns {"who", "nothing_to_quiz", "nothing_reason", "line_count", "truncated", "brief_markdown" (the code and
+    quiz rules), "record_with": {"tool", "paths", "method", "score"}}. If nothing_to_quiz is true, tell the person
+    nothing_reason (no changes, no AI-written code in scope, or already understood). A path that matches no tracked
+    file is an error: check it for a typo. Read-only: nothing is recorded until you call record_understanding."""
     return m.QuizBrief.model_validate(agent_tools.quiz_brief(paths, uncommitted, diff_base, who, max_lines, repo))
 
 

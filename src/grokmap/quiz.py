@@ -173,6 +173,41 @@ def build_targets(
     return targets
 
 
+def _under(path: str, scopes: list[str]) -> bool:
+    return not scopes or any(s in ("", ".") or path == s.rstrip("/") or path.startswith(s.rstrip("/") + "/") for s in scopes)
+
+
+def check_paths(root: Path, paths: list[str], diff_mode: bool, diff_base: str | None, staged: bool) -> None:
+    """A path that matches nothing is a typo, not 'nothing to quiz': raise LookupError naming it."""
+    if not paths:
+        return
+    known = [tf.path for tf in gitutil.tracked_files(root)]
+    if diff_mode:
+        known += gitutil.diff_files(root, diff_base, staged)
+    for p in paths:
+        if p not in ("", ".") and not any(_under(k, [p]) for k in known):
+            raise LookupError(f"no tracked file matches '{p}'")
+
+
+def empty_reason(
+    root: Path, cfg: Config, who: str, scan: Scan | None, paths: list[str], diff_base: str | None, staged: bool, diff_mode: bool
+) -> str:
+    """Why a brief came out empty, in words that don't claim understanding that wasn't shown."""
+    where = f" in {', '.join(paths)}" if paths and paths not in ([""], ["."]) else ""
+    if diff_mode:
+        changed = [f for f in gitutil.diff_files(root, diff_base, staged) if cfg.is_included(f) and _under(f, paths)]
+        if not changed:
+            if staged:
+                return f"No staged changes{where}."
+            return f"No changes since {diff_base}{where}." if diff_base else f"No uncommitted changes{where}."
+        return f"{who} already understands every changed line{where}."
+    if scan is not None:
+        for path, fs in scan.files.items():
+            if _under(path, paths) and any((m := scan.commits.get(ln.sha)) and m.tool for ln in fs.lines):
+                return f"{who} already understands every AI-written line{where}."
+    return f"No AI-written code in scope{where}."
+
+
 def _slice(text: list[str], rs: list[tuple[int, int]]) -> dict[int, str]:
     out = {}
     for lo, hi in rs:
@@ -237,10 +272,11 @@ If the person does not want a quiz, offer the lighter options instead: ask them 
 """
 
 
-def render_markdown(targets: list[Target], who: str, truncated: bool, n_questions: int = 3) -> str:
+def render_markdown(targets: list[Target], who: str, truncated: bool, n_questions: int = 3, empty: str | None = None) -> str:
     total = sum(len(t.lines) for t in targets)
     if not targets:
-        return f"# grokmap quiz brief\n\nNothing to quiz: **{who}** already understands every AI-written line in scope.\n"
+        reason = empty or f"{who} already understands every AI-written line in scope."
+        return f"# grokmap quiz brief\n\nNothing to quiz: {reason}\n"
     if len(targets) == 1:
         mark_cmd = f"grokmap mark {targets[0].path} --lines {format_ranges(targets[0].ranges)} --score <0..1> --method quiz"
     else:
@@ -275,11 +311,12 @@ def render_markdown(targets: list[Target], who: str, truncated: bool, n_question
     return "\n".join(head + body)
 
 
-def render_json(targets: list[Target], who: str, truncated: bool) -> str:
+def render_json(targets: list[Target], who: str, truncated: bool, empty: str | None = None) -> str:
     return json.dumps(
         {
             "who": who,
             "truncated": truncated,
+            **({"nothing_reason": empty} if not targets and empty else {}),
             "targets": [
                 {"path": t.path, "ranges": t.ranges, "tools": t.tools, "lines": {str(k): v for k, v in t.lines.items()}}
                 for t in targets

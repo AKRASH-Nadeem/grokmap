@@ -218,3 +218,53 @@ def test_cli_paths_are_relative_to_the_current_folder(mixed_repo, monkeypatch, c
     assert "outside the repository" in capsys.readouterr().err
     # with -C, paths stay relative to the repository root
     assert main(["-C", str(root), "lines", "src/ai.py", "--json"]) == 0
+
+
+def test_a_typo_is_an_error_not_already_understood(mixed_repo, capsys):
+    from grokmap import agent_tools
+
+    root = str(mixed_repo.root)
+    assert main(["-C", root, "quiz", "src/clinet.py"]) == 2
+    assert "no tracked file matches 'src/clinet.py'" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="no tracked file matches"):
+        agent_tools.quiz_brief(["nope.py"], repo=root)
+    assert agent_tools.who_understands("nope.py", repo=root)["found"] is False
+    assert agent_tools.comprehension_risk(["nope.py"], repo=root)["results"][0]["found"] is False
+
+
+def test_empty_scopes_say_why(mixed_repo, capsys):
+    root = str(mixed_repo.root)
+    assert main(["-C", root, "quiz", "--staged"]) == 0
+    assert "No staged changes." in capsys.readouterr().out
+    assert main(["-C", root, "quiz", "--uncommitted"]) == 0
+    assert "No uncommitted changes." in capsys.readouterr().out
+    assert main(["-C", root, "quiz", "src/human.py"]) == 0
+    out = capsys.readouterr().out
+    assert "No AI-written code in scope" in out and "already understands" not in out
+    main(["-C", root, "mark", "src/ai.py", "--score", "1"])
+    capsys.readouterr()
+    assert main(["-C", root, "quiz", "src/ai.py", "--format", "json"]) == 0
+    assert "already understands" in json.loads(capsys.readouterr().out)["nothing_reason"]
+
+
+def test_recording_nothing_is_an_error(mixed_repo):
+    from grokmap import agent_tools
+
+    (mixed_repo.root / "blank.py").write_text("\n\n}\n")
+    mixed_repo.commit("blank")
+    with pytest.raises(ValueError, match="nothing recorded"):
+        agent_tools.record_understanding(["blank.py"], 1.0, method="review", who="p@x.io", repo=str(mixed_repo.root))
+
+
+@pytest.mark.parametrize("since", ["2026-01-01", "6 months ago", "2 weeks"])
+def test_trend_since_accepts_dates_and_relative_times(mixed_repo, since):
+    assert main(["-C", str(mixed_repo.root), "trend", "--since", since, "--json"]) == 0
+
+
+def test_trend_since_garbage_is_an_error(mixed_repo, capsys):
+    from grokmap import agent_tools
+
+    assert main(["-C", str(mixed_repo.root), "trend", "--since", "banana"]) == 2
+    assert "since must be" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="since must be"):
+        agent_tools.ai_trend(since="--output=/tmp/x", repo=str(mixed_repo.root))

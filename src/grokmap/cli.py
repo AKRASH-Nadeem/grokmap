@@ -15,7 +15,7 @@ from grokmap.badge import render_badge
 from grokmap.config import DEFAULT_TOML, load_config
 from grokmap.fsutil import UnsafePathError, safe_append, safe_write
 from grokmap.ledger import METHODS, ledger_path, load_ledger
-from grokmap.quiz import build_targets, mark, render_json, render_markdown, truncate
+from grokmap.quiz import build_targets, check_paths, empty_reason, mark, render_json, render_markdown, truncate
 from grokmap.report import render_report, write_report
 from grokmap.scan import STATE_GITIGNORE, scan_repo
 from grokmap.score import evaluate
@@ -184,7 +184,11 @@ def cmd_report(args) -> int:
 
 def cmd_trend(args) -> int:
     root, cfg = _context(args)
-    by, buckets = trend.collect(root, cfg, args.by, args.since)
+    try:
+        by, buckets = trend.collect(root, cfg, args.by, args.since)
+    except ValueError as exc:
+        print(f"grokmap trend: {exc}", file=sys.stderr)
+        return 2
     if args.json:
         print(json.dumps(trend.to_json(by, buckets), indent=2))
     else:
@@ -276,9 +280,18 @@ def cmd_quiz(args) -> int:
         if not paths:
             print(render_json([], who, False) if args.format == "json" else "Nothing on the critical paths to quiz you on.")
             return 0
+    try:
+        check_paths(root, paths, diff_mode, base, args.staged)
+    except LookupError as exc:
+        print(f"grokmap quiz: {exc}", file=sys.stderr)
+        return 2
     targets = build_targets(root, cfg, who, scan, paths, base, args.staged, diff_mode, include_human=args.include_human)
     targets, cut = truncate(targets, args.max_lines)
-    print(render_json(targets, who, cut) if args.format == "json" else render_markdown(targets, who, cut, args.questions))
+    empty = None if targets else empty_reason(root, cfg, who, scan, paths, base, args.staged, diff_mode)
+    if args.format == "json":
+        print(render_json(targets, who, cut, empty))
+    else:
+        print(render_markdown(targets, who, cut, args.questions, empty))
     return 0
 
 

@@ -13,7 +13,7 @@ from grokmap import gitutil, prdiff, trend
 from grokmap.config import Config, load_config
 from grokmap.detect import check_person
 from grokmap.ledger import METHODS, load_ledger
-from grokmap.quiz import build_targets, format_ranges, mark, render_markdown, truncate
+from grokmap.quiz import build_targets, check_paths, empty_reason, format_ranges, mark, render_markdown, truncate
 from grokmap.scan import scan_repo
 from grokmap.score import Stats, evaluate
 
@@ -153,6 +153,7 @@ def who_understands(path: str, repo: str | None = None) -> dict:
     top_authors = sorted(authors.items(), key=lambda kv: -kv[1])[:5]
     return {
         "path": p or ".",
+        "found": risk["found"],
         "understood_by": risk.get("understood_by", {}),
         "ai_lines": risk.get("ai", 0),
         "unread": risk.get("unread", 0),
@@ -179,16 +180,22 @@ def quiz_brief(
     diff_mode = bool(uncommitted or diff_base)
     scan = None if diff_mode else scan_repo(root, cfg)
     norm_paths = [_norm(p, root) for p in (paths or [])]
+    try:
+        check_paths(root, norm_paths, diff_mode, diff_base, False)
+    except LookupError as exc:
+        raise ValueError(str(exc)) from None
     targets = build_targets(root, cfg, who, scan, norm_paths, diff_base, False, diff_mode)
     targets, cut = truncate(targets, max_lines)
     specs = [f"{t.path}:{format_ranges(t.ranges)}" for t in targets]
+    empty = None if targets else empty_reason(root, cfg, who, scan, norm_paths, diff_base, False, diff_mode)
     return {
         "who": who,
         "nothing_to_quiz": not targets,
+        **({"nothing_reason": empty} if empty else {}),
         "truncated": cut,
         "line_count": sum(len(t.lines) for t in targets),
         "record_with": {"tool": "record_understanding", "paths": specs, "method": "quiz", "score": "<mean of grades, 0..1>"},
-        "brief_markdown": render_markdown(targets, who, cut),
+        "brief_markdown": render_markdown(targets, who, cut, empty=empty),
     }
 
 
@@ -219,6 +226,8 @@ def record_understanding(
         else:
             specs.append(_norm(raw, root))
     recs = mark(root, cfg, specs, score, method, who, None, note)
+    if not recs:
+        raise ValueError("nothing recorded: those paths have no meaningful lines (check the paths quiz_brief gave you)")
     state = "skimmed" if (method == "review" or (recs and recs[0].score < cfg.pass_score)) else "understood"
     return {
         "recorded": len(recs),

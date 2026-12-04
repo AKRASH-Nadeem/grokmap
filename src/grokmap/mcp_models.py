@@ -88,6 +88,7 @@ class Committer(_Model):
 
 class WhoUnderstands(_Model):
     path: str
+    found: bool = Field(description="False if no tracked file matches the path (check for a typo).")
     understood_by: dict[str, int] = Field(description="Person -> AI-written lines they passed a quiz, explanation or review on.")
     ai_lines: int
     unread: int = Field(description="AI-written lines nobody has checked.")
@@ -104,7 +105,11 @@ class RecordWith(_Model):
 
 class QuizBrief(_Model):
     who: str = Field(description="Person being quizzed.")
-    nothing_to_quiz: bool = Field(description="True if they already understand all of it, or there is no AI-written code.")
+    nothing_to_quiz: bool = Field(description="True if there is nothing to quiz on; nothing_reason says why.")
+    nothing_reason: str | None = Field(
+        default=None,
+        description="Why the brief is empty: no changes, no AI-written code in scope, or already understood.",
+    )
     truncated: bool = Field(description="True if the brief was cut at max_lines.")
     line_count: int
     record_with: RecordWith = Field(description="How to record the result once the quiz is done.")
