@@ -7,12 +7,13 @@ import json
 import os
 import re
 import sys
+import tomllib
 import webbrowser
 from pathlib import Path
 
 from grokmap import __version__, gitutil, prdiff, trend
 from grokmap.badge import render_badge
-from grokmap.config import DEFAULT_TOML, load_config
+from grokmap.config import DEFAULT_TOML, ConfigError, load_config
 from grokmap.fsutil import UnsafePathError, safe_append, safe_write
 from grokmap.ledger import METHODS, ledger_path, load_ledger
 from grokmap.quiz import BulkMark, build_targets, check_paths, empty_reason, mark, render_json, render_markdown, truncate
@@ -97,6 +98,8 @@ def cmd_status(args) -> int:
             "total": res.total.to_dict(),
             "critical": res.critical.to_dict() if res.critical_files else None,
             "critical_files": sorted(res.critical_files),
+            "excluded_files": scan.excluded,
+            "skipped_files": len(scan.skipped),
             "files": {p: s.to_dict() for p, s in sorted(res.files.items())},
         }
         print(json.dumps(out, indent=2))
@@ -112,6 +115,8 @@ def cmd_status(args) -> int:
     print()
     print(f"  Comprehension debt   {_debt_label(t.debt_pct, t.ai)}")
     print(f"  Lines scanned        {t.lines:,} in {len(res.files):,} files")
+    if scan.excluded or scan.skipped:
+        print(f"  Not scanned          {scan.excluded:,} excluded by config, {len(scan.skipped):,} binary, minified or too long")
     print(
         f"  Written by AI        {t.ai:,} lines ({t.ai_pct:.1f}%)"
         + (f"  — {', '.join(f'{k} {v:,}' for k, v in t.tools.most_common())}" if t.tools else "")
@@ -699,6 +704,9 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except gitutil.GitError as exc:
         print(f"grokmap: {exc}", file=sys.stderr)
+        return 2
+    except (ConfigError, tomllib.TOMLDecodeError) as exc:
+        print(f"grokmap: bad configuration: {exc}", file=sys.stderr)
         return 2
     except UnsafePathError as exc:
         print(f"grokmap: {exc}", file=sys.stderr)

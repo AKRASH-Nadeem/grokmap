@@ -11,19 +11,23 @@ from pathlib import Path
 from grokmap.fsutil import check_target, safe_write
 
 DEFAULT_EXCLUDE = [
-    # dependencies and build output
-    "node_modules/**",
+    # dependencies and caches, wherever they are
+    "**/node_modules/**",
+    "**/__pycache__/**",
+    "**/.venv/**",
+    "**/venv/**",
+    "**/.next/**",
+    # build output and vendored code at the top of the repository (src/app/build/ is source)
     "vendor/**",
     "third_party/**",
     "dist/**",
     "build/**",
     "out/**",
-    ".venv/**",
-    "venv/**",
-    "__pycache__/**",
     "target/**",
-    ".next/**",
     "coverage/**",
+    # git's own files
+    ".gitmodules",
+    ".gitattributes",
     # generated and lock files
     "*.lock",
     "package-lock.json",
@@ -80,6 +84,7 @@ class Config:
     ai_patterns: dict[str, str] = field(default_factory=dict)
     ai_commits: dict[str, str] = field(default_factory=dict)
     max_file_lines: int = 20000
+    ignore_commits: list[str] = field(default_factory=list)  # formatting commits blame should look past
 
     def is_included(self, path: str) -> bool:
         if self.include and not any(match(path, g) for g in self.include):
@@ -91,10 +96,18 @@ class Config:
 
 
 def match(path: str, pattern: str) -> bool:
-    """Glob match where `dir/**` matches anything below dir and a bare name matches at any depth."""
+    """Glob match, anchored at the repository root like .gitignore paths with a slash.
+
+    `dir/**` matches everything below the top-level `dir`; `**/dir/**` matches a `dir` at any depth;
+    a bare name or glob with no slash (`*.lock`) matches the file name at any depth.
+    """
     if pattern.endswith("/**"):
         prefix = pattern[:-3]
-        return path == prefix or path.startswith(prefix + "/") or ("/" + prefix + "/") in ("/" + path)
+        if not any(c in prefix for c in "*?["):
+            return path == prefix or path.startswith(prefix + "/")
+        rx = _glob(prefix)
+        parts = path.split("/")
+        return any(rx.fullmatch("/".join(parts[:i])) for i in range(1, len(parts) + 1))
     if "/" not in pattern:
         return _glob(pattern).fullmatch(path.rsplit("/", 1)[-1]) is not None
     return _glob(pattern).fullmatch(path) is not None
@@ -131,18 +144,74 @@ def load_config(root: Path) -> Config:
             data = tomllib.loads(pyproject.read_text(encoding="utf-8")).get("tool", {}).get("grokmap", {})
         except tomllib.TOMLDecodeError:
             data = {}
+    if not isinstance(data, dict):
+        raise ConfigError("[grokmap] must be a table")
     cfg = Config()
     for key in ("pass_score", "decay_days", "max_debt", "max_file_lines"):
         if key in data:
-            setattr(cfg, key, type(getattr(cfg, key))(data[key]))
-    for key in ("include", "exclude", "critical"):
+            setattr(cfg, key, check_value(key, data[key]))
+    for key in ("include", "exclude", "critical", "ignore_commits"):
         if key in data:
-            setattr(cfg, key, [str(x) for x in data[key]])
-    if "ai_patterns" in data:
-        cfg.ai_patterns = {str(k): str(v) for k, v in data["ai_patterns"].items()}
-    if "ai_commits" in data:
-        cfg.ai_commits = {str(k): str(v) for k, v in data["ai_commits"].items()}
+            value = data[key]
+            if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
+                raise ConfigError(f'{key} must be a list of strings, for example {key} = ["docs/**"]')
+            setattr(cfg, key, list(value))
+    for c in cfg.ignore_commits:
+        if not re.fullmatch(r"[0-9a-fA-F]{7,40}", c):
+            raise ConfigError(f"ignore_commits takes commit hashes (7 to 40 hex characters), not {c!r}")
+    for key in ("ai_patterns", "ai_commits"):
+        if key in data:
+            value = data[key]
+            if not isinstance(value, dict) or not all(isinstance(v, str) for v in value.values()):
+                raise ConfigError(f"[grokmap.{key}] must map names to strings")
+            setattr(cfg, key, {str(k): v for k, v in value.items()})
+    for tool, pat in cfg.ai_patterns.items():
+        try:
+            re.compile(pat.removeprefix("author:"))
+        except re.error as exc:
+            raise ConfigError(f"ai_patterns.{tool} is not a valid regular expression: {exc}") from None
+    unknown = set(data) - KNOWN_KEYS
+    if unknown:
+        raise ConfigError(f"unknown setting{'s' if len(unknown) > 1 else ''}: {', '.join(sorted(unknown))}")
     return cfg
+
+
+class ConfigError(ValueError):
+    """A setting in .grokmap.toml (or [tool.grokmap]) has the wrong type or an impossible value."""
+
+
+KNOWN_KEYS = {
+    "pass_score", "decay_days", "max_debt", "max_file_lines", "include", "exclude", "critical",
+    "ignore_commits", "ai_patterns", "ai_commits",
+}  # fmt: skip
+
+
+def check_value(key: str, raw: object) -> float | int:
+    """One scalar setting, validated with the same rules whether it comes from TOML or `config set`."""
+    if isinstance(raw, bool):
+        raise ConfigError(f"{key} must be a number, not {raw!r}")
+    if key == "pass_score":
+        try:
+            value = parse_score(raw)
+        except ValueError as exc:
+            raise ConfigError(f"pass_score: {exc}") from None
+        if value == 0:
+            raise ConfigError("pass_score must be above 0, for example 0.7 or 70")
+        return value
+    kind = int if key in ("decay_days", "max_file_lines") else float
+    try:
+        value = kind(raw)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        raise ConfigError(f"{key} must be {'a whole number' if kind is int else 'a number'}, not {raw!r}") from None
+    if kind is int and isinstance(raw, float) and not raw.is_integer():
+        raise ConfigError(f"{key} must be a whole number, not {raw!r}")
+    if key == "decay_days" and not 0 <= value <= 3650:
+        raise ConfigError("decay_days must be between 0 (never fades) and 3650")
+    if key == "max_debt" and not 0 <= value <= 100:
+        raise ConfigError("max_debt must be a percentage between 0 and 100")
+    if key == "max_file_lines" and not 1 <= value <= 10_000_000:
+        raise ConfigError("max_file_lines must be a positive whole number")
+    return value
 
 
 DEFAULT_TOML = """\
@@ -246,19 +315,7 @@ def set_value(root: Path, key: str, raw: str) -> tuple[Path, float | int]:
     """Set a scalar setting (pass_score, decay_days, max_debt) in `.grokmap.toml`, validated."""
     if key not in SETTABLE:
         raise ValueError(f"can't set {key}; settable: {', '.join(SETTABLE)}")
-    if key == "pass_score":
-        value = parse_score(raw)
-        if value == 0:
-            raise ValueError("pass_score must be above 0, for example 0.7 or 70")
-    else:
-        try:
-            value = SETTABLE[key](raw)
-        except ValueError:
-            raise ValueError(f"{key} must be a number") from None
-    if key == "decay_days" and not 1 <= value <= 3650:
-        raise ValueError("decay_days must be between 1 and 3650")
-    if key == "max_debt" and not 0 <= value <= 100:
-        raise ValueError("max_debt must be a percentage between 0 and 100")
+    value = check_value(key, raw)
     path = _editable_config(root, key)
     _write_key(path, path.read_text(encoding="utf-8"), key, f"{key} = {value}", False)
     return path, value

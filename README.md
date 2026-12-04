@@ -297,7 +297,7 @@ render-farm = "author:render-farm"
 "3f2a9c1" = "claude"    # before your team added trailers
 ```
 
-Lock files, build output, vendored code, minified files, media and binaries are skipped by default.
+Lock files, build output, vendored code, minified files, media and binaries are skipped by default. Globs work like `.gitignore` paths with a slash: `docs/**` is the top-level `docs` folder, `**/docs/**` is a `docs` folder at any depth, and a pattern with no slash (`*.lock`) matches file names anywhere. `grokmap status` says how many files were left out. Every setting is checked when it's read: a typo or an impossible value is an error, not silently ignored.
 
 ## FAQ
 

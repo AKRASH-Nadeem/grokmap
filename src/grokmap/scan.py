@@ -88,6 +88,7 @@ class Scan:
     files: dict[str, FileScan] = field(default_factory=dict)
     commits: dict[str, CommitMeta] = field(default_factory=dict)
     skipped: list[str] = field(default_factory=list)
+    excluded: int = 0  # tracked files left out by include/exclude
 
 
 def parse_blame(porcelain: str) -> list[tuple[int, str, str]]:
@@ -154,6 +155,11 @@ def _save_cache(root: Path, data: dict) -> None:
         pass  # read-only checkout, or something odd in .git: caching is best-effort
 
 
+def _minified(rows: list[tuple[int, str, str]]) -> bool:
+    """Minified or generated one-liners (average line over 500 characters): nothing to quiz on."""
+    return bool(rows) and sum(len(c) for _, _, c in rows) / len(rows) > 500
+
+
 def text_files_at_head(root: Path) -> set[str]:
     out = gitutil.run_git(["grep", "--no-textconv", "-I", "-l", "-z", "-e", "", "HEAD", "--"], root, check=False)
     files = set()
@@ -176,7 +182,10 @@ def scan_repo(root: Path, cfg: Config, use_cache: bool = True, progress=None, on
 
     todo = []
     for tf in gitutil.tracked_files(root):
-        if not cfg.is_included(tf.path) or (only is not None and tf.path not in only):
+        if only is not None and tf.path not in only:
+            continue
+        if not cfg.is_included(tf.path):
+            scan.excluded += 1
             continue
         if tf.path not in text_files:
             scan.skipped.append(tf.path)
@@ -192,7 +201,7 @@ def scan_repo(root: Path, cfg: Config, use_cache: bool = True, progress=None, on
         except gitutil.GitError:
             return tf, None, False
         rows = parse_blame(porcelain)
-        if len(rows) > cfg.max_file_lines:
+        if len(rows) > cfg.max_file_lines or _minified(rows):
             return tf, None, False
         keyed = keyed_lines([content for _, _, content in rows])
         lines = [[rows[n - 1][0], rows[n - 1][1], h, k] for n, h, k in keyed]

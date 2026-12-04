@@ -67,7 +67,10 @@ def test_custom_patterns_and_forced_commits():
     "path,pattern,expected",
     [
         ("node_modules/a/b.js", "node_modules/**", True),
-        ("web/node_modules/a/b.js", "node_modules/**", True),
+        ("web/node_modules/a/b.js", "node_modules/**", False),  # anchored at the root, like .gitignore
+        ("web/node_modules/a/b.js", "**/node_modules/**", True),
+        ("node_modules/a.js", "**/node_modules/**", True),
+        ("src/app/build/compiler.py", "build/**", False),
         ("src/app.min.js", "*.min.js", True),
         ("src/app.js", "*.min.js", False),
         ("docs/guide.md", "docs/*.md", True),
