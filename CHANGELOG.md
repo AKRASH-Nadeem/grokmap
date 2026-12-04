@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+## [0.7.4] - 2026-12-04
+
+Security fixes from an independent review. Upgrade now if you run Grok-map, its MCP server, the VS Code extension, the GitHub Action or the Docker image on repositories you didn't write.
+
+### Security
+
+- **Critical: a cloned repository could overwrite files outside itself.** A repository could commit `.grokmap/cache.tmp` (or `.grokmap/`, `.grokmap.toml`, the ledger, or a default report or badge path) as a symbolic link. Any Grok-map run, including read-only MCP tools and the VS Code extension's automatic status, then wrote through the link, for example into a git hook, keeping its execute bit. Every write now goes through one helper that refuses links and paths outside the repository, writes whole files through a randomly named temporary file, and appends to the ledger with `O_NOFOLLOW`. Grok-map stops with an error naming the link.
+- **The blame cache moved into git's own directory** (`.git/grokmap/cache.json`), where a clone can't plant files. A `.grokmap/cache.json` committed to a repository is never read, so a forged cache can't change the numbers. The old file can be deleted.
+- **A clean filter named in a repository's attributes could run programs.** Working-tree diffs and blames ran `filter.<name>.clean` commands. Every git call now neutralises each configured filter and ignores global and system attribute files (`core.attributesFile`, `GIT_ATTR_NOSYSTEM=1`).
+- **Agents can't aim the MCP server at other folders.** A tool's `repo` argument must be inside the server's working directory or a folder allowed with `grokmap mcp --allow-repo PATH` (or `GROKMAP_ALLOW_REPO`).
+- **`status --markdown` escapes repository names.** File names, the repository name and agent names go in code spans, so a crafted file name can't add links or @mentions to a pull request comment.
+- **`record_understanding` cleans its text.** Control characters are removed from `who` and `note`, which are capped at 200 and 500 characters.
+- **The VS Code extension's git calls** turn off fsmonitor and external diff tools and ignore system attributes, as the CLI does. **Commit to git** still runs your own commit hooks.
+- **The Docker image** trusts only `/repo` instead of every folder (`safe.directory`).
+- `grokmap-mcp --version` and `--help` now work instead of starting the server.
+
+### Fixed
+
+- **A global `color.ui=always` reported 0% AI-written code.** Git's colour codes reached the parser. Grok-map now turns off colour, signature display, diff prefix changes and path quoting on its own git calls, so your git settings can't change the numbers.
+
+### Changed
+
+- `SECURITY.md` now lists exactly what Grok-map writes, which git commands it runs, and the flags that harden them.
+- The tests run with an empty global and system git config.
+
 ## 0.7.3
 
 - **The VS Code extension speaks your language.** The panel, its messages, the gutter hover, the commands and the walkthrough are translated into Chinese (simplified and traditional), Japanese, Korean, Spanish, Portuguese (Brazil), German, French, Russian, Hindi and Tamil. It follows VS Code's display language, or pick one with the new **Language** setting (also in the panel's ⚙ Settings). Quiz questions, feedback and model answers are written in the same language.
