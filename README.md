@@ -108,7 +108,7 @@ Python 3.11+ and git. No other dependencies, no network calls, nothing leaves yo
 /plugin install grokmap --marketplace Aadithya-kl/grokmap
 ```
 
-(or `/plugin marketplace add Aadithya-kl/grokmap`, then `/plugin install grokmap@grokmap`)
+(or `/plugin marketplace add Aadithya-kl/grokmap`, then `/plugin install grokmap@grokmap`). The plugin starts the MCP server with `uvx`, so it needs [uv](https://docs.astral.sh/uv/).
 
 **Any agent that reads `SKILL.md` files** (Codex, Cursor, Gemini CLI, OpenCode…):
 
@@ -146,7 +146,7 @@ code --add-mcp '{"name":"grokmap","command":"uvx","args":["grokmap-mcp"]}'   # V
 
 Already installed Grok-map? `pip install "grokmap[mcp]"` and use `grokmap mcp` as the command instead. `grokmap-mcp --help` shows these options.
 
-Prefer Docker? `docker build -t grokmap-mcp .` in this repo, then use `docker run -i --rm -v "$PWD:/repo" grokmap-mcp` as the command.
+Prefer Docker? `docker build -t grokmap-mcp .` in this repo, then use `docker run -i --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" grokmap-mcp` as the command (`--user` runs it as you, so its cache in `.git/grokmap` stays yours).
 
 | Tool | What the agent gets |
 |---|---|

@@ -19,6 +19,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   build:
+    timeout-minutes: 45
     needs: test
     runs-on: ubuntu-latest
     steps:
@@ -39,7 +40,7 @@ jobs:
               "server.json packages[0]": json.load(open("server.json"))["packages"][0]["version"],
               "editors/vscode/package.json": json.load(open("editors/vscode/package.json"))["version"],
               "src/grokmap/__init__.py": re.search(r'__version__ = "([^"]+)"', open("src/grokmap/__init__.py").read()).group(1),
-              ".claude-plugin/plugin.json": json.load(open(".claude-plugin/plugin.json"))["version"],
+              "plugins/grokmap/.claude-plugin/plugin.json": json.load(open("plugins/grokmap/.claude-plugin/plugin.json"))["version"],
               "editors/vscode/package-lock.json": json.load(open("editors/vscode/package-lock.json"))["version"],
               "editors/vscode/package-lock.json packages['']": json.load(open("editors/vscode/package-lock.json"))["packages"][""]["version"],
           }
@@ -66,6 +67,7 @@ jobs:
           path: dist/
 
   pypi:
+    timeout-minutes: 45
     needs: build
     runs-on: ubuntu-latest
     environment: pypi
@@ -78,6 +80,7 @@ jobs:
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
   mcp-registry:
+    timeout-minutes: 45
     needs: pypi
     runs-on: ubuntu-latest
     permissions:
@@ -119,6 +122,7 @@ jobs:
         run: ./mcp-publisher publish
 
   major-tag:
+    timeout-minutes: 45
     needs: pypi
     runs-on: ubuntu-latest
     permissions:

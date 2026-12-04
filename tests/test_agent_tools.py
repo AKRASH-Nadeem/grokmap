@@ -137,6 +137,8 @@ def test_all_version_numbers_agree():
     import grokmap
 
     root = Path(__file__).resolve().parent.parent
+    if not (root / "server.json").exists():
+        pytest.skip("not a full checkout (the sdist has no server.json)")
     server = json.loads((root / "server.json").read_text(encoding="utf-8"))
     mcp_pkg = tomllib.loads((root / "packages/grokmap-mcp/pyproject.toml").read_text(encoding="utf-8"))["project"]
     versions = {
@@ -144,7 +146,7 @@ def test_all_version_numbers_agree():
         mcp_pkg["version"],
         server["version"],
         server["packages"][0]["version"],
-        json.loads((root / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"],
+        json.loads((root / "plugins/grokmap/.claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"],
         json.loads((root / "editors/vscode/package.json").read_text(encoding="utf-8"))["version"],
         grokmap.__version__,
     }
@@ -164,3 +166,20 @@ def test_every_mcp_tool_declares_an_output_schema():
     for t in tools:
         assert t.output_schema, t.name
         assert t.annotations is not None, t.name
+
+
+def test_the_plugin_ships_the_current_skill_and_pins_its_server():
+    from pathlib import Path
+
+    import grokmap
+
+    root = Path(__file__).resolve().parent.parent
+    plugin = root / "plugins" / "grokmap"
+    if not plugin.exists():
+        pytest.skip("not a full checkout")
+    for f in (root / "skills").rglob("*"):
+        if f.is_file():
+            copy = plugin / "skills" / f.relative_to(root / "skills")
+            assert copy.read_bytes() == f.read_bytes(), f"plugins/grokmap/skills is out of date: copy {f} again"
+    args = json.loads((plugin / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["grokmap"]["args"]
+    assert args == [f"grokmap-mcp@{grokmap.__version__}"]

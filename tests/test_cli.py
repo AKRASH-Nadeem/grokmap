@@ -1,6 +1,8 @@
 import json
 import re
 
+import pytest
+
 from grokmap.cli import main
 
 
@@ -69,7 +71,9 @@ def test_report_and_badge(mixed_repo, capsys, tmp_path):
     assert run(capsys, "-C", root, "report", "-o", str(report), "--name", "<demo>")[0] == 0
     html = report.read_text()
     assert "/*__GROKMAP_DATA__*/" not in html and '"src/ai.py"' in html
-    assert html.count("</script>") == 1 + html.count("<script") - 1  # no injected closing tag
+    # the file's content can't close the data <script> early: every </script> ends one of our own tags
+    assert html.count("</script>") == html.count("<script")
+    assert "</script><script>alert(1)" not in html
     assert "&lt;demo&gt;" in html
     badge = tmp_path / "b.svg"
     assert run(capsys, "-C", root, "badge", "-o", str(badge))[0] == 0
@@ -89,3 +93,26 @@ def test_init(repo, capsys):
 def test_not_a_repo(tmp_path, capsys):
     code, _, err = run(capsys, "-C", str(tmp_path), "status")
     assert code == 2 and "not inside a git repository" in err
+
+
+@pytest.mark.parametrize(
+    "debt,ai,color",
+    [(0, 0, "#6b7280"), (9.9, 5, "#0a8f1e"), (10, 5, "#7a9a01"), (24.9, 5, "#7a9a01"), (25, 5, "#c77c02"), (50, 5, "#c62828")],
+)
+def test_badge_colour_thresholds(debt, ai, color):
+    from grokmap.badge import badge_color
+
+    assert badge_color(debt, ai) == color
+
+
+def test_text_outputs(mixed_repo, capsys):
+    root = str(mixed_repo.root)
+    code, out, _ = run(capsys, "-C", root, "status", "--markdown")
+    assert code == 0 and out.startswith("### Grok-map") and "| `src/ai.py` |" in out
+    code, out, _ = run(capsys, "-C", root, "lines", "src/ai.py")
+    assert code == 0 and "src/ai.py" in out
+    run(capsys, "-C", root, "mark", "src/ai.py", "--score", "1", "--who", "p@x.io")
+    code, out, _ = run(capsys, "-C", root, "progress")
+    assert code == 0 and "understood" in out
+    code, out, _ = run(capsys, "-C", root, "config")
+    assert code == 0 and "pass_score" in out and "decay_days" in out

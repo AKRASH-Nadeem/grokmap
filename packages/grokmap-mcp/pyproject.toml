@@ -8,6 +8,7 @@ version = "0.7.4"
 description = "MCP server for Grok-map: lets coding agents see which AI-written code nobody on the team understands, and quiz you on it."
 readme = "README.md"
 license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "K. L. Aadithya" }]
 keywords = ["mcp", "mcp-server", "claude-code", "comprehension-debt", "code-review", "ai-coding"]
@@ -15,14 +16,23 @@ classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",
   "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Software Development :: Quality Assurance",
+  "Topic :: Software Development :: Version Control :: Git",
 ]
 dependencies = ["grokmap[mcp]==0.7.4"]
 
 [project.urls]
 Homepage = "https://aadithya-kl.github.io/grokmap/"
 Source = "https://github.com/Aadithya-kl/grokmap"
+Issues = "https://github.com/Aadithya-kl/grokmap/issues"
+Changelog = "https://github.com/Aadithya-kl/grokmap/blob/main/CHANGELOG.md"
 
 [project.scripts]
 grokmap-mcp = "grokmap.mcp_server:main"

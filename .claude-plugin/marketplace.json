@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "grokmap",
-      "source": "./",
+      "source": "./plugins/grokmap",
       "description": "Quiz yourself on AI-written code and map the comprehension debt in your repo."
     }
   ],

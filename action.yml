@@ -56,7 +56,7 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
       # a pinned build backend, not whatever hatchling is newest today
       run: |
-        python -m pip install --quiet "hatchling==1.33.0"
+        python -m pip install --quiet "hatchling==1.33.0" "hatch-fancy-pypi-readme==25.1.0"
         python -m pip install --quiet --no-build-isolation "$ACTION_PATH"
 
     - name: Check history depth

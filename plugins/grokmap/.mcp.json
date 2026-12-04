@@ -2,7 +2,9 @@
   "mcpServers": {
     "grokmap": {
       "command": "uvx",
-      "args": ["grokmap-mcp"]
+      "args": [
+        "grokmap-mcp@0.7.4"
+      ]
     }
   }
 }

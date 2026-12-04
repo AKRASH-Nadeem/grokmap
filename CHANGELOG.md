@@ -35,6 +35,13 @@ Changes for 0.8.0. The ledger now means what it says: a result can only be recor
   - Results leave out fields that don't apply instead of sending nulls. Errors such as a folder that isn't one, a base that isn't a branch, or `uncommitted` together with `diff_base` say what's wrong.
   - `grokmap-mcp --help` explains how to configure it, and without the MCP SDK installed it prints one line on how to get it. CI tests the oldest MCP SDK allowed and runs the server over stdio end to end.
 
+- **CI and releases.**
+  - A release runs the whole test suite first, checks and install-tests both wheels, and checks every version file against the tag. The VS Code extension ships only once that Python release is on PyPI and its own tests pass against it.
+  - **The GitHub Action gates pull requests on the base branch's `.grokmap.toml` and ledger** (new `--config-file` and `--ledger-file` flags), and lists ledger records a PR adds under "Self-reported in this PR". It caches blame results between runs and pins its build backend.
+  - The pre-push hook keeps working after a uv or pipx cache is cleaned (it falls back to `grokmap` on `PATH`), and a reminder hook never blocks a push because the tool is missing. `hook install` refuses a global `core.hooksPath` unless you pass `--global-hooks`.
+- **Packaging.** Images and links in the PyPI description point at GitHub, `grokmap-mcp` has its licence file and full metadata, Python 3.14 is tested, the Docker image runs as a non-root user, and the Claude Code plugin lives in `plugins/grokmap/` (installs no longer copy the whole repository) and pins its MCP server to the same version.
+- `scripts/apply-bundle.bat N` replaces the numbered push scripts (maintainers only).
+
 ### Fixed
 
 - Understanding is never recorded for an AI agent's identity. When git's user is, say, `noreply@anthropic.com`, `mark`, `quiz_brief` and `record_understanding` ask for the person's email instead.

@@ -23,6 +23,7 @@ permissions:
 
 jobs:
   extension:
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     permissions:
       contents: write # attach the .vsix to the release
