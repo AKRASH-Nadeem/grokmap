@@ -112,7 +112,11 @@ def cmd_status(args) -> int:
 
 def _markdown_summary(name, head, res, top: int) -> str:
     t = res.total
-    lines = [f"### Grok-map · {name} @ `{(head or '')[:10]}`", ""]
+    from grokmap.prdiff import md_code
+
+    # every name here comes from the repository, so each goes through md_code: a crafted file or
+    # tool name can't break out into links, @mentions or table markup
+    lines = [f"### Grok-map · {md_code(name)} @ {md_code((head or '')[:10])}", ""]
     if not t.ai:
         lines.append("No AI-written code detected. Comprehension debt: **0%**.")
         return "\n".join(lines)
@@ -127,11 +131,11 @@ def _markdown_summary(name, head, res, top: int) -> str:
     if res.critical_files:
         lines.append(f"| Debt on critical paths | {res.critical.debt_pct:.1f}% |")
     if t.tools:
-        lines.append(f"| Agents | {', '.join(f'{k} ({v:,})' for k, v in t.tools.most_common())} |")
+        lines.append(f"| Agents | {', '.join(f'{md_code(k)} ({v:,})' for k, v in t.tools.most_common())} |")
     risky = sorted(((p, s) for p, s in res.files.items() if s.debt > 0), key=lambda x: -x[1].debt)[:top]
     if risky:
         lines += ["", "**Riskiest files**", "", "| File | AI lines | Unread | Debt |", "|---|---:|---:|---:|"]
-        lines += [f"| `{p}` | {s.ai:,} | {s.unread:,} | {s.debt_pct:.0f}% |" for p, s in risky]
+        lines += [f"| {md_code(p)} | {s.ai:,} | {s.unread:,} | {s.debt_pct:.0f}% |" for p, s in risky]
     return "\n".join(lines)
 
 

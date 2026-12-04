@@ -144,6 +144,21 @@ def test_hostile_git_config_gives_identical_numbers(mixed_repo, tmp_path, monkey
     assert clean["total"]["ai"] > 0
 
 
+def test_status_markdown_escapes_repository_names(mixed_repo, capsys):
+    root = mixed_repo.root
+    evil = "x` @octocat [link](e) `.py"
+    mixed_repo.write(evil, "def f(x):\n    if x:\n        return 1\n    return 2\n")
+    (root / ".grokmap.toml").write_text('[grokmap.ai_patterns]\n"ev`il @everyone" = "^x-made-by: evilbot"\n')
+    mixed_repo.commit("evil\n\nX-Made-By: evilbot\n")
+    assert main(["-C", str(root), "status", "--markdown"]) == 0
+    md = capsys.readouterr().out
+    assert "``x` @octocat [link](e) `.py``" in md
+    assert "``ev`il @everyone``" in md
+    # outside code spans no mention or link survives
+    bare = re.sub(r"(`+).*?\1", "", md)
+    assert "@octocat" not in bare and "@everyone" not in bare and "[link](e)" not in bare
+
+
 def test_writes_go_through_the_safe_helpers():
     """No module writes files directly: every write path is fsutil's (a guard against regressions)."""
     src = Path(__file__).resolve().parent.parent / "src" / "grokmap"
