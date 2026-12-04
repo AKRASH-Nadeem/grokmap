@@ -206,7 +206,7 @@ Commit `.grokmap/ledger.jsonl` so your whole team shares one map. It's one JSON 
 | `grokmap diff [--base origin/main]` | The AI-written lines a branch adds and how many are understood. `--markdown` for a PR comment, `--max-unread N` to gate merges. |
 | `grokmap trend [--by week\|month]` | How much of the code added over time was written by each agent. |
 | `grokmap who <path>` | Who understands the AI-written code in a file or folder. |
-| `grokmap check [--max-debt 40] [--critical]` | Exits 1 above the limit. For CI. |
+| `grokmap check [--max-debt 40] [--critical]` | Exits 1 above the limit. For CI. On a shallow clone it exits 2 instead of guessing (`--allow-shallow` to check anyway; `diff --max-unread` and `badge` do the same). |
 | `grokmap badge` | An SVG badge for your README: ![comprehension debt badge](docs/badge-example.svg) |
 | `grokmap init` | Adds config, ledger and `.gitattributes`. |
 | `grokmap lines FILE` | Per-line states for one file, as an editor sees it (`--json`, `--stdin` for unsaved text). Used by the VS Code extension. |
@@ -255,7 +255,7 @@ It also writes the repo summary to the job page, uploads the heatmap as an artif
 
 ## How it works
 
-1. **Attribution.** For every tracked text file, `git blame -w` maps each line at `HEAD` to the commit that last changed it. Blank lines and lone brackets are ignored.
+1. **Attribution.** For every tracked text file, `git blame -w` maps each line at `HEAD` to the commit that last changed it. Blank lines and lone brackets are ignored. Attribution is last-touch: whoever changed a line last, as git blame sees it. A person's formatting commit over AI code makes those lines theirs, and an agent's rename in human code makes them AI-written. List such commits in `.git-blame-ignore-revs` (Grok-map reads it, as GitHub does) or in `ignore_commits = ["3f2a9c1"]` in `.grokmap.toml`. In a shallow clone, lines older than the clone's history count as unknown, and Grok-map warns that the numbers are incomplete.
 2. **AI detection.** A commit counts as AI-written only when it carries evidence the tools themselves leave behind:
 
    | Agent | Signals |
@@ -288,6 +288,7 @@ decay_days = 180        # 0 = understanding never fades
 max_debt = 40           # default limit for `grokmap check`
 exclude = ["docs/**", "examples/**"]
 critical = ["src/payments/**", "src/auth/**"]
+ignore_commits = ["3f2a9c1"]   # formatting commits blame should look past
 
 [grokmap.ai_patterns]
 internal-bot = "^co-authored-by:.*internal-bot"

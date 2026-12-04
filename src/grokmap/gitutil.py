@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -147,17 +148,27 @@ class CommitInfo:
     message: str
 
 
+def existing_commits(root: Path, shas: list[str]) -> list[str]:
+    """The shas that name commits this repository still has (gc and shallow clones drop some)."""
+    if not shas:
+        return []
+    out = run_git(["cat-file", "--batch-check=%(objectname) %(objecttype)"], root, input_text="\n".join(shas) + "\n", check=False)
+    return [line.split()[0] for line in out.splitlines() if line.endswith(" commit")]
+
+
 def commit_infos(root: Path, shas: list[str]) -> dict[str, CommitInfo]:
-    """Fetch author and full message for many commits in one git call."""
+    """Fetch author and full message for many commits in one git call. Unknown shas are left out."""
     result: dict[str, CommitInfo] = {}
+    shas = [s for s in shas if len(s) == 40 and all(c in "0123456789abcdef" for c in s)]
     if not shas:
         return result
-    fmt = "%H%x00%an%x00%ae%x00%ct%x00%B%x1e"
-    out = run_git(
-        ["log", "--no-walk=unsorted", "--stdin", f"--format={fmt}"],
-        root,
-        input_text="\n".join(shas) + "\n",
-    )
+    fmt = "%H%x00%an%x00%ae%x00%at%x00%B%x1e"
+    args = ["log", "--no-walk=unsorted", "--stdin", f"--format={fmt}"]
+    try:
+        out = run_git(args, root, input_text="\n".join(shas) + "\n")
+    except GitError:  # a commit that no longer exists (gc'd, outside a shallow clone): skip those
+        shas = existing_commits(root, shas)
+        out = run_git(args, root, input_text="\n".join(shas) + "\n") if shas else ""
     for record in out.split("\x1e"):
         record = record.lstrip("\n")
         if not record:
@@ -174,8 +185,62 @@ def commit_infos(root: Path, shas: list[str]) -> dict[str, CommitInfo]:
     return result
 
 
-def blame_porcelain(root: Path, path: str, rev: str = "HEAD") -> str:
-    return run_git(["blame", "--no-textconv", "--line-porcelain", "-w", rev, "--", path], root)
+def is_shallow(root: Path) -> bool:
+    return run_git(["rev-parse", "--is-shallow-repository"], root, check=False).strip() == "true"
+
+
+def shallow_commits(root: Path) -> set[str]:
+    """The commits a shallow clone was cut at (their parents are missing)."""
+    out = run_git(["rev-parse", "--git-path", "shallow"], root, check=False).strip()
+    p = Path(out) if out else root / ".git" / "shallow"
+    p = p if p.is_absolute() else root / p
+    try:
+        return set(p.read_text(encoding="utf-8").split())
+    except OSError:
+        return set()
+
+
+def reachable(root: Path, head: str) -> set[str]:
+    """Every commit reachable from head: blame can only name these."""
+    return set(run_git(["rev-list", head], root, check=False).split())
+
+
+_SHA = re.compile(r"[0-9a-f]{7,40}", re.IGNORECASE)
+
+
+def ignore_revs(root: Path, extra: list[str] | None = None) -> list[str]:
+    """Commits blame should look past: .git-blame-ignore-revs plus `ignore_commits` from config.
+
+    Only full hex commit ids this repository has are kept, because git blame stops with an error on
+    any it can't find (a shallow clone, a rewritten history).
+    """
+    wanted = list(extra or [])
+    f = root / ".git-blame-ignore-revs"
+    try:
+        if f.is_file() and not f.is_symlink():
+            for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+                word = line.split("#", 1)[0].strip()
+                if word and _SHA.fullmatch(word):
+                    wanted.append(word)
+    except OSError:
+        pass
+    if not wanted:
+        return []
+    out = run_git(
+        ["cat-file", "--batch-check=%(objectname) %(objecttype)"], root, input_text="\n".join(wanted) + "\n", check=False
+    )
+    return sorted({line.split()[0] for line in out.splitlines() if line.endswith(" commit")})
+
+
+def blame_args(ignore: list[str] | None = None) -> list[str]:
+    args = ["blame", "--no-textconv", "--line-porcelain", "-w"]
+    for sha in ignore or []:
+        args += ["--ignore-rev", sha]
+    return args
+
+
+def blame_porcelain(root: Path, path: str, rev: str = "HEAD", ignore: list[str] | None = None) -> str:
+    return run_git([*blame_args(ignore), rev, "--", path], root)
 
 
 def diff_files(root: Path, base: str | None, staged: bool) -> list[str]:

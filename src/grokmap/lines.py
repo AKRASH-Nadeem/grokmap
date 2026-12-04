@@ -14,7 +14,7 @@ from grokmap import gitutil
 from grokmap.config import Config
 from grokmap.detect import Detector
 from grokmap.ledger import load_ledger
-from grokmap.scan import keyed_lines, parse_blame
+from grokmap.scan import BOUNDARY, keyed_lines, parse_blame
 from grokmap.score import DEBT_WEIGHT, HUMAN, Matcher, Stats, _record_state
 
 UNCOMMITTED = "uncommitted"
@@ -35,7 +35,7 @@ def file_lines(root: Path, cfg: Config, path: str, contents: str | None = None) 
     rel = relative_path(root, path)
     if not cfg.is_included(rel):
         return {"path": rel, "tracked": False, "note": "This file is excluded by .grokmap.toml.", "lines": []}
-    args = ["blame", "--no-textconv", "--line-porcelain", "-w"]
+    args = gitutil.blame_args(gitutil.ignore_revs(root, cfg.ignore_commits))
     if contents is not None:
         args += ["--contents", "-"]
     try:
@@ -44,6 +44,9 @@ def file_lines(root: Path, cfg: Config, path: str, contents: str | None = None) 
         return {"path": rel, "tracked": False, "note": "This file is not committed to git yet.", "lines": []}
 
     rows = parse_blame(porcelain)
+    if gitutil.is_shallow(root):
+        cut = gitutil.shallow_commits(root)
+        rows = [(n, BOUNDARY if sha in cut else sha, c) for n, sha, c in rows]
     shas = sorted({sha for _, sha, _ in rows if sha != _ZERO})
     infos = gitutil.commit_infos(root, shas)
     detector = Detector.build(cfg.ai_patterns, cfg.ai_commits)

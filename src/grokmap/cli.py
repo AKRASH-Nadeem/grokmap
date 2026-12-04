@@ -75,8 +75,31 @@ def _user_spec(root: Path, args, raw: str) -> str:
     return _user_path(root, args, raw) or "."
 
 
+SHALLOW_WARNING = (
+    "this is a shallow clone, so git can't see who wrote the older lines and the numbers are incomplete. "
+    "Run `git fetch --unshallow` (in CI: fetch-depth: 0)."
+)
+_warned_shallow = False
+
+
+def _warn_shallow(shallow: bool) -> None:
+    global _warned_shallow
+    if shallow and not _warned_shallow:
+        _warned_shallow = True
+        print(f"grokmap: warning: {SHALLOW_WARNING}", file=sys.stderr)
+
+
+def _refuse_shallow(args, root, what: str) -> bool:
+    """Gates (check, badge, diff --max-unread) don't decide on a shallow clone unless told to."""
+    if gitutil.is_shallow(root) and not getattr(args, "allow_shallow", False):
+        print(f"grokmap {what}: {SHALLOW_WARNING} Pass --allow-shallow to {what} anyway.", file=sys.stderr)
+        return True
+    return False
+
+
 def _analyze(root, cfg, no_cache=False):
     scan = scan_repo(root, cfg, use_cache=not no_cache, progress=_progress)
+    _warn_shallow(scan.shallow)
     result = evaluate(scan, load_ledger(root), cfg)
     return scan, result
 
@@ -98,6 +121,7 @@ def cmd_status(args) -> int:
             "total": res.total.to_dict(),
             "critical": res.critical.to_dict() if res.critical_files else None,
             "critical_files": sorted(res.critical_files),
+            **({"shallow": True, "warning": SHALLOW_WARNING} if scan.shallow else {}),
             "excluded_files": scan.excluded,
             "skipped_files": len(scan.skipped),
             "files": {p: s.to_dict() for p, s in sorted(res.files.items())},
@@ -195,8 +219,13 @@ def cmd_trend(args) -> int:
     except ValueError as exc:
         print(f"grokmap trend: {exc}", file=sys.stderr)
         return 2
+    shallow = gitutil.is_shallow(root)
+    _warn_shallow(shallow)
     if args.json:
-        print(json.dumps(trend.to_json(by, buckets), indent=2))
+        data = trend.to_json(by, buckets)
+        if shallow:
+            data.update(shallow=True, warning=SHALLOW_WARNING)
+        print(json.dumps(data, indent=2))
     else:
         print(trend.render_text(by, buckets))
     return 0
@@ -204,6 +233,9 @@ def cmd_trend(args) -> int:
 
 def cmd_diff(args) -> int:
     root, cfg = _context(args)
+    if args.max_unread is not None and _refuse_shallow(args, root, "diff"):
+        return 2
+    _warn_shallow(gitutil.is_shallow(root))
     try:
         delta = prdiff.compute(root, cfg, args.base)
     except gitutil.GitError:
@@ -234,6 +266,8 @@ def cmd_diff(args) -> int:
 
 def cmd_badge(args) -> int:
     root, cfg = _context(args)
+    if _refuse_shallow(args, root, "badge"):
+        return 2
     _, res = _analyze(root, cfg, args.no_cache)
     svg = render_badge(res.total.debt_pct, res.total.ai, args.label)
     out = Path(args.output) if args.output else root / "grokmap-badge.svg"
@@ -244,6 +278,8 @@ def cmd_badge(args) -> int:
 
 def cmd_check(args) -> int:
     root, cfg = _context(args)
+    if _refuse_shallow(args, root, "check"):
+        return 2
     _, res = _analyze(root, cfg, args.no_cache)
     limit = args.max_debt if args.max_debt is not None else cfg.max_debt
     stats = res.critical if args.critical else res.total
@@ -604,18 +640,21 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--markdown", action="store_true", help="markdown for a PR comment")
     s.add_argument("--json", action="store_true")
     s.add_argument("--max-unread", type=int, help="exit 1 when more AI lines than this are unchecked")
+    s.add_argument("--allow-shallow", action="store_true", help="decide even on a shallow clone (numbers will be incomplete)")
     s.set_defaults(func=cmd_diff)
 
     s = sub.add_parser("badge", help="write an SVG README badge")
     s.add_argument("-o", "--output")
     s.add_argument("--label", default="comprehension debt")
     s.add_argument("--no-cache", action="store_true")
+    s.add_argument("--allow-shallow", action="store_true", help="decide even on a shallow clone (numbers will be incomplete)")
     s.set_defaults(func=cmd_badge)
 
     s = sub.add_parser("check", help="exit 1 when debt is above the limit (for CI)")
     s.add_argument("--max-debt", type=float, help="limit in percent (default: max_debt from config, 40)")
     s.add_argument("--critical", action="store_true", help="only check paths listed as critical in config")
     s.add_argument("--no-cache", action="store_true")
+    s.add_argument("--allow-shallow", action="store_true", help="decide even on a shallow clone (numbers will be incomplete)")
     s.set_defaults(func=cmd_check)
 
     s = sub.add_parser("quiz", help="print a quiz brief for your coding agent")

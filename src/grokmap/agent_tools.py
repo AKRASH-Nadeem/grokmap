@@ -44,6 +44,18 @@ ADVICE = {
 }
 
 
+SHALLOW_WARNING = (
+    "Shallow clone: git can't see who wrote the older lines, so these numbers are incomplete. Suggest git fetch --unshallow."
+)
+
+
+def _shallow(root: Path, out: dict) -> dict:
+    """Mark a result from a shallow clone, so the agent doesn't present partial numbers as fact."""
+    if gitutil.is_shallow(root):
+        out.update(shallow=True, warning=SHALLOW_WARNING)
+    return out
+
+
 def _root(repo: str | None) -> tuple[Path, Config]:
     root = gitutil.repo_root(Path(repo or ".").resolve())
     return root, load_config(root)
@@ -83,24 +95,27 @@ def repo_status(repo: str | None = None, top: int = 10) -> dict:
     scan = scan_repo(root, cfg)
     res = evaluate(scan, load_ledger(root), cfg)
     risky = sorted(((p, s) for p, s in res.files.items() if s.debt > 0), key=lambda x: -x[1].debt)[:top]
-    return {
-        "repo": root.name,
-        "head": (scan.head or "")[:12],
-        "total": _stats_dict(res.total),
-        "risk": risk_level(res.total),
-        "critical_paths": _stats_dict(res.critical) if res.critical_files else None,
-        "riskiest_files": [
-            {
-                "path": p,
-                "lines": s.lines,
-                "ai_lines": s.ai,
-                "unread": s.unread,
-                "debt_pct": round(s.debt_pct, 1),
-                "critical": p in res.critical_files,
-            }
-            for p, s in risky
-        ],
-    }
+    return _shallow(
+        root,
+        {
+            "repo": root.name,
+            "head": (scan.head or "")[:12],
+            "total": _stats_dict(res.total),
+            "risk": risk_level(res.total),
+            "critical_paths": _stats_dict(res.critical) if res.critical_files else None,
+            "riskiest_files": [
+                {
+                    "path": p,
+                    "lines": s.lines,
+                    "ai_lines": s.ai,
+                    "unread": s.unread,
+                    "debt_pct": round(s.debt_pct, 1),
+                    "critical": p in res.critical_files,
+                }
+                for p, s in risky
+            ],
+        },
+    )
 
 
 def comprehension_risk(paths: list[str], repo: str | None = None) -> dict:
@@ -148,7 +163,7 @@ def comprehension_risk(paths: list[str], repo: str | None = None) -> dict:
             worst = sorted((f for f in files if f in res.files and res.files[f].unread), key=lambda f: -res.files[f].unread)[:5]
             entry["most_unread_files"] = [{"path": f, "unread": res.files[f].unread} for f in worst]
         results.append(entry)
-    return {"repo": root.name, "results": results}
+    return _shallow(root, {"repo": root.name, "results": results})
 
 
 def who_understands(path: str, repo: str | None = None) -> dict:
@@ -382,14 +397,14 @@ def pr_comprehension(base: str = "origin/main", repo: str | None = None) -> dict
         raise ValueError(f"cannot compare with '{base}': fetch it first (git fetch origin) or pass another base") from exc
     data = prdiff.to_json(delta)
     data["markdown"] = prdiff.render_markdown(delta)
-    return data
+    return _shallow(root, data)
 
 
 def ai_trend(by: str = "auto", since: str | None = None, repo: str | None = None) -> dict:
     """AI-written vs human-written lines added per week or month, by agent."""
     root, cfg = _root(repo)
     b, buckets = trend.collect(root, cfg, by, since)
-    return trend.to_json(b, buckets)
+    return _shallow(root, trend.to_json(b, buckets))
 
 
 def dumps(obj: dict) -> str:

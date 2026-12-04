@@ -1,8 +1,10 @@
 """0.8.0 scan correctness: excludes, config validation, cache vs history, shallow clones, briefs."""
 
 import json
+import subprocess
 
 import pytest
+from conftest import CLAUDE_TRAILER
 
 from grokmap.cli import main
 from grokmap.config import Config, ConfigError, load_config
@@ -67,3 +69,169 @@ def test_bad_config_is_a_clear_cli_error(mixed_repo, capsys):
 def test_config_set_allows_decay_days_zero(mixed_repo):
     assert main(["-C", str(mixed_repo.root), "config", "set", "decay_days", "0"]) == 0
     assert load_config(mixed_repo.root).decay_days == 0
+
+
+# --- 3.1 the cache follows history ------------------------------------------------------------
+
+
+def _ai(root):
+    from grokmap.ledger import load_ledger
+    from grokmap.scan import scan_repo
+    from grokmap.score import evaluate
+
+    cfg = load_config(root)
+    return evaluate(scan_repo(root, cfg), load_ledger(root), cfg).total.ai
+
+
+def test_amending_a_commit_is_seen_through_the_cache(repo):
+    repo.write("a.py", "def f():\n    return 1\n")
+    repo.commit("human")
+    assert _ai(repo.root) == 0  # cached now
+    repo.git("commit", "-q", "--amend", "-m", "actually AI" + CLAUDE_TRAILER)
+    assert _ai(repo.root) == 2
+
+
+def test_a_squash_merge_and_gc_is_seen_through_the_cache(repo):
+    repo.write("base.py", "x = 1\n")
+    repo.commit("base")
+    repo.git("checkout", "-q", "-b", "agent")
+    repo.write("a.py", "def f():\n    return 1\n")
+    repo.commit("agent work" + CLAUDE_TRAILER)
+    assert _ai(repo.root) == 2
+    repo.git("checkout", "-q", "main")
+    repo.git("merge", "-q", "--squash", "agent")
+    repo.commit("squashed by a person")
+    repo.git("branch", "-q", "-D", "agent")
+    repo.git("reflog", "expire", "--expire=now", "--all")
+    repo.git("gc", "-q", "--prune=now")
+    assert _ai(repo.root) == 0  # the cached blame named a commit that no longer exists
+
+
+def test_unshallowing_rescans(mixed_repo, tmp_path):
+    src = mixed_repo.root
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{src}", str(clone)], check=True)
+    shallow = _ai(clone)
+    subprocess.run(["git", "-C", str(clone), "fetch", "-q", "--unshallow"], check=True)
+    assert _ai(clone) == _ai(src) != shallow
+
+
+def test_no_cache_ignores_but_rewrites_the_cache(repo):
+    from grokmap.config import Config
+    from grokmap.scan import _cache_path, scan_repo
+
+    repo.write("a.py", "def f():\n    return 1\n")
+    repo.commit("ai" + CLAUDE_TRAILER)
+    scan_repo(repo.root, Config())
+    p = _cache_path(repo.root)
+    p.write_text('{"version": 5, "header": {}, "shas": [], "blame": {}, "commits": {}}')
+    scan_repo(repo.root, Config(), use_cache=False)
+    assert json.loads(p.read_text())["blame"]  # rewritten with the fresh result
+
+
+def test_an_unchanged_repository_does_not_rewrite_the_cache(mixed_repo):
+    from grokmap.config import Config
+    from grokmap.scan import _cache_path, scan_repo
+
+    scan_repo(mixed_repo.root, Config())
+    p = _cache_path(mixed_repo.root)
+    before = p.stat().st_mtime_ns
+    p.write_text(p.read_text())  # same content, new mtime
+    stamp = p.stat().st_mtime_ns
+    scan_repo(mixed_repo.root, Config())
+    assert p.stat().st_mtime_ns == stamp and stamp >= before
+
+
+def test_the_cache_stores_each_sha_once(mixed_repo):
+    from grokmap.config import Config
+    from grokmap.scan import _cache_path, scan_repo
+
+    scan_repo(mixed_repo.root, Config())
+    data = json.loads(_cache_path(mixed_repo.root).read_text())
+    assert len(data["shas"]) == len(set(data["shas"])) and all(
+        isinstance(ln[1], int) for e in data["blame"].values() for ln in e["lines"]
+    )
+
+
+def test_commit_infos_skips_commits_that_no_longer_exist(mixed_repo):
+    from grokmap import gitutil
+
+    head = gitutil.head_sha(mixed_repo.root)
+    infos = gitutil.commit_infos(mixed_repo.root, [head, "f" * 40])
+    assert list(infos) == [head]
+
+
+# --- 3.2 shallow clones -------------------------------------------------------------------------
+
+
+def test_shallow_clones_warn_and_gates_refuse(mixed_repo, tmp_path, capsys):
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{mixed_repo.root}", str(clone)], check=True)
+    assert main(["-C", str(clone), "status", "--json"]) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["shallow"] is True and "shallow clone" in captured.err
+    for cmd in (["check"], ["badge"], ["diff", "--base", "HEAD", "--max-unread", "0"]):
+        assert main(["-C", str(clone), *cmd]) == 2
+        assert "--allow-shallow" in capsys.readouterr().err
+    assert main(["-C", str(clone), "check", "--allow-shallow", "--max-debt", "100"]) == 0
+    capsys.readouterr()
+
+
+def test_lines_beyond_a_shallow_boundary_are_unknown_not_the_boundary_commits(repo, tmp_path):
+    repo.write("a.py", "def f():\n    return 1\n")
+    repo.commit("human work")
+    repo.write("b.py", "x = 2\n")
+    repo.commit("tiny AI change" + CLAUDE_TRAILER)
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{repo.root}", str(clone)], check=True)
+    # the boundary commit is the AI one; a.py's lines are older and must not be pinned on it
+    assert _ai(clone) == 0
+
+
+# --- 3.6 formatting commits ---------------------------------------------------------------------
+
+
+def test_ignore_revs_keep_attribution_through_a_formatting_commit(repo):
+    repo.write("a.py", "def f(x):\n    return 'a'\n")
+    repo.commit("ai" + CLAUDE_TRAILER)
+    repo.write("a.py", 'def f(x):\n    return "a"\n')  # a formatter's quote change
+    fmt = repo.commit("ruff format")
+    assert _ai(repo.root) == 1  # the reformatted line moved to the human formatting commit
+    (repo.root / ".git-blame-ignore-revs").write_text(f"# formatting\n{fmt}\n")
+    assert _ai(repo.root) == 2
+    (repo.root / ".git-blame-ignore-revs").unlink()
+    (repo.root / ".grokmap.toml").write_text(f'[grokmap]\nignore_commits = ["{fmt[:12]}"]\n')
+    assert _ai(repo.root) == 2
+
+
+# --- 3.8 interrupted scans keep their work ------------------------------------------------------
+
+
+def test_an_interrupted_cold_scan_keeps_what_it_blamed(mixed_repo, monkeypatch):
+    from grokmap import gitutil, scan
+
+    calls = {"n": 0}
+    real = gitutil.blame_porcelain
+
+    def flaky(*a, **k):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise KeyboardInterrupt
+        return real(*a, **k)
+
+    monkeypatch.setattr(scan, "SAVE_EVERY_FILES", 1)
+    monkeypatch.setattr(scan, "workers", lambda: 1)
+    monkeypatch.setattr(gitutil, "blame_porcelain", flaky)
+    with pytest.raises(KeyboardInterrupt):
+        scan.scan_repo(mixed_repo.root, Config())
+    saved = json.loads(scan._cache_path(mixed_repo.root).read_text())["blame"]
+    assert len(saved) == 2  # the files blamed before the interruption
+
+
+def test_workers_follow_grokmap_jobs(monkeypatch):
+    from grokmap.scan import workers
+
+    monkeypatch.setenv("GROKMAP_JOBS", "3")
+    assert workers() == 3
+    monkeypatch.delenv("GROKMAP_JOBS")
+    assert 2 <= workers() <= 16
