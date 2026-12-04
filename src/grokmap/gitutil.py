@@ -13,13 +13,21 @@ class GitError(RuntimeError):
 
 
 # Grok-map only reads repositories, including ones it doesn't trust. These keep git from running
-# programs that config or attributes can name (an fsmonitor hook, an external diff tool, a clean
-# filter), however git is invoked below.
+# programs that config can name (an fsmonitor hook, an external diff tool), and from colouring or
+# reformatting output that grokmap parses, however git is invoked below.
 _NULL = "NUL" if os.name == "nt" else "/dev/null"
 SAFE_CONFIG = [
     "-c", "core.fsmonitor=false",
     "-c", "diff.external=",
     "-c", f"core.attributesFile={_NULL}",
+    "-c", "color.ui=never",
+    "-c", "color.diff=never",
+    "-c", "color.grep=never",
+    "-c", "color.blame=never",
+    "-c", "log.showSignature=false",
+    "-c", "diff.noprefix=false",
+    "-c", "diff.mnemonicPrefix=false",
+    "-c", "core.quotePath=false",
 ]  # fmt: skip
 
 _filter_cache: dict[str, list[str]] = {}

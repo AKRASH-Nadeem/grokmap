@@ -125,6 +125,25 @@ def test_planted_clean_filters_never_run(mixed_repo, tmp_path, capsys):
     assert not Path(marker).exists(), "git ran a filter named by the repository's .gitattributes"
 
 
+def test_hostile_git_config_gives_identical_numbers(mixed_repo, tmp_path, monkeypatch, capsys):
+    root = mixed_repo.root
+    assert main(["-C", str(root), "status", "--json", "--no-cache"]) == 0
+    clean = json.loads(capsys.readouterr().out)
+    hostile = tmp_path / "hostile.gitconfig"
+    hostile.write_text(
+        "[color]\n\tui = always\n\tgrep = always\n\tdiff = always\n\tblame = always\n"
+        "[log]\n\tshowSignature = true\n[diff]\n\tnoprefix = true\n[core]\n\tautocrlf = true\n\tquotePath = true\n"
+    )
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(hostile))
+    from grokmap import gitutil
+
+    getattr(gitutil, "_filter_cache", {}).clear()
+    assert main(["-C", str(root), "status", "--json", "--no-cache"]) == 0
+    noisy = json.loads(capsys.readouterr().out)
+    assert noisy["total"] == clean["total"] and noisy["files"] == clean["files"]
+    assert clean["total"]["ai"] > 0
+
+
 def test_writes_go_through_the_safe_helpers():
     """No module writes files directly: every write path is fsutil's (a guard against regressions)."""
     src = Path(__file__).resolve().parent.parent / "src" / "grokmap"
