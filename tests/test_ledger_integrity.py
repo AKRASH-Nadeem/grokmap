@@ -93,3 +93,20 @@ def test_config_set_pass_score_uses_the_same_rule(mixed_repo, capsys):
     assert "pass_score = 0.8" in (mixed_repo.root / ".grokmap.toml").read_text()
     assert main(["-C", root, "config", "set", "pass_score", "1.5"]) != 0
     capsys.readouterr()
+
+
+@pytest.mark.parametrize("email", ["noreply@anthropic.com", "copilot-swe-agent@users.noreply.github.com"])
+def test_an_agent_identity_is_never_recorded_as_understanding(mixed_repo, email, capsys):
+    from grokmap import agent_tools
+
+    root = mixed_repo.root
+    mixed_repo.git("config", "user.email", email)  # a sandbox where git's user is the agent
+    with pytest.raises(ValueError, match="AI agent identity"):
+        agent_tools.record_understanding(["src/ai.py"], 1.0, method="review", repo=str(root))
+    with pytest.raises(ValueError, match="AI agent identity"):
+        agent_tools.quiz_brief(["src/ai.py"], repo=str(root))
+    assert main(["-C", str(root), "mark", "src/ai.py", "--score", "1"]) == 2
+    assert "AI agent identity" in capsys.readouterr().err
+    assert not ledger_path(root).exists()
+    # naming the person works
+    assert main(["-C", str(root), "mark", "src/ai.py", "--score", "1", "--who", "priya@example.com"]) == 0

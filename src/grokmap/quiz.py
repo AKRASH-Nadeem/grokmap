@@ -9,6 +9,7 @@ from pathlib import Path
 
 from grokmap import gitutil
 from grokmap.config import Config, parse_score
+from grokmap.detect import check_person
 from grokmap.ledger import Record, append_records, load_ledger
 from grokmap.scan import Scan, is_meaningful, line_hash, normalize
 from grokmap.score import UNDERSTOOD, _record_state, ranges
@@ -302,6 +303,7 @@ def mark(
 ) -> list[Record]:
     """Record understanding for files (optionally only some lines). Directories expand to their files."""
     score = parse_score(score)
+    check_person(who, cfg.ai_patterns)
 
     jobs: list[tuple[str, list[tuple[int, int]] | None]] = []
     for spec in specs:

@@ -79,3 +79,28 @@ class Detector:
             if rx.search(text):
                 return tool
         return None
+
+
+def ai_identity(who: str, extra: dict[str, str] | None = None) -> str | None:
+    """The AI agent `who` names (an agent's commit identity such as noreply@anthropic.com), or None.
+
+    The ledger records people. When git's user is an agent's identity (a sandbox, a CI bot), the
+    default `who` would otherwise credit the agent with understanding the code it wrote.
+    """
+    text = who.strip()
+    if not text:
+        return None
+    for tool, where, rx in Detector.build(extra).signatures:
+        if where == "author" and rx.search(text):
+            return tool
+    return None
+
+
+def check_person(who: str, extra: dict[str, str] | None = None) -> str:
+    tool = ai_identity(who, extra)
+    if tool:
+        raise ValueError(
+            f"who resolves to an AI agent identity ({who}, {tool}). Understanding is recorded for people: "
+            "ask the person for their email and pass it as who=… (or --who)."
+        )
+    return who

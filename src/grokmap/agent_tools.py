@@ -11,6 +11,7 @@ from pathlib import Path
 
 from grokmap import gitutil, prdiff, trend
 from grokmap.config import Config, load_config
+from grokmap.detect import check_person
 from grokmap.ledger import METHODS, load_ledger
 from grokmap.quiz import build_targets, format_ranges, mark, render_markdown, truncate
 from grokmap.scan import scan_repo
@@ -174,7 +175,7 @@ def quiz_brief(
 ) -> dict:
     """The lines a person has not yet shown they understand, plus the rules for running the quiz."""
     root, cfg = _root(repo)
-    who = who or gitutil.current_user(root)
+    who = check_person(_clean(who, 200) or gitutil.current_user(root), cfg.ai_patterns)
     diff_mode = bool(uncommitted or diff_base)
     scan = None if diff_mode else scan_repo(root, cfg)
     norm_paths = [_norm(p, root) for p in (paths or [])]
