@@ -262,3 +262,48 @@ def test_a_brief_on_a_file_with_uncommitted_edits_shows_the_right_lines(mixed_re
     states = {e["line"]: e["state"] for e in file_lines(root, load_config(root), "src/ai.py")["lines"]}
     ai = [s for s in states.values() if s not in ("human",)]
     assert ai and set(ai) == {"understood"}
+
+
+# --- 3.5 trend -----------------------------------------------------------------------------------
+
+
+def _trend(root, **kw):
+    from grokmap import trend
+
+    return trend.collect(root, load_config(root), "week", **kw)
+
+
+def test_trend_uses_author_dates(repo):
+    repo.write("a.py", "x = 1\ny = 2\n")
+    env = {"GIT_AUTHOR_DATE": "2026-01-05T12:00:00", "GIT_COMMITTER_DATE": "2026-03-30T12:00:00"}
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "-m", "rebased later" + CLAUDE_TRAILER, env=env)
+    _, buckets = _trend(repo.root)
+    assert [str(b.start) for b in buckets] == ["2026-01-05"]
+
+
+def test_trend_applies_excludes_to_non_ascii_paths_and_follows_renames(repo):
+    (repo.root / ".grokmap.toml").write_text('[grokmap]\nexclude = ["données/**"]\n')
+    repo.write("données/x.py", "a = 1\nb = 2\n")
+    repo.write("src/ok.py", "c = 3\n")
+    repo.commit("add" + CLAUDE_TRAILER)
+    repo.git("mv", "src/ok.py", "src/renamed.py")
+    repo.write("src/renamed.py", "c = 3\nd = 4\n")
+    repo.commit("rename and grow" + CLAUDE_TRAILER)
+    _, buckets = _trend(repo.root)
+    # ok.py's line, then the one line added after the rename; données/ (2 more lines) is excluded
+    assert sum(b.ai for b in buckets) == 2
+
+
+def test_trend_cache_is_incremental_and_survives_rewrites(repo):
+    from grokmap import trend
+
+    repo.write("a.py", "x = 1\n")
+    repo.commit("one" + CLAUDE_TRAILER)
+    assert sum(b.ai for b in _trend(repo.root)[1]) == 1
+    repo.write("b.py", "y = 2\n")
+    repo.commit("two" + CLAUDE_TRAILER)
+    assert sum(b.ai for b in _trend(repo.root)[1]) == 2
+    assert json.loads(trend._cache_file(repo.root).read_text())["head"] == repo.git("rev-parse", "HEAD").strip()
+    repo.git("reset", "-q", "--hard", "HEAD~1")
+    assert sum(b.ai for b in _trend(repo.root)[1]) == 1  # rewound: the cache is rebuilt
