@@ -207,6 +207,7 @@ test("mark arguments cover exactly the quizzed lines", () => {
     "quiz",
     "--note",
     "panel",
+    "--yes",
   ]);
 });
 

@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+Changes for 0.8.0. The ledger now means what it says: a result can only be recorded for code someone was actually quizzed on, by a person, for the lines they saw.
+
+### Changed
+
+- **Ledger format v2.** Each recorded line is keyed by the line together with its neighbours, so understanding no longer spreads to identical lines elsewhere in the file, including copies an agent adds later. Editing a line now also asks for its two neighbours to be checked again. Whitespace-only edits still keep understanding. Older (v1) records still count, but only for lines committed no later than the record.
+- **MCP quizzes are tied to their brief.** `quiz_brief` returns a `quiz_id`. `record_understanding` with method `quiz` or `explain` needs it, and records only that brief's lines (paths default to the whole brief). `review` needs no brief and counts as skimmed; `pair` needs `who`, someone other than the git user.
+- **`record_understanding` takes files, not the whole repository:** no folders, `.git/` or untracked files, at most 200 paths and 2,000 lines, duplicates once. Clients that support elicitation ask the person to confirm first.
+- **Every new record says where it came from** (`"source": "cli"` or `"mcp:<client>"`, and `"confirmed"` for MCP).
+- **`grokmap mark` asks before recording more than 20 files or the whole repository.** `--yes` skips the question; without a terminal it refuses.
+- **CLI paths are relative to the current folder**, as in git, unless you pass `-C` (then they're relative to the repository root). Absolute paths must be inside the repository. `grokmap who` defaults to the current folder.
+- **Understanding follows renamed files** (`git mv`), as blame does.
+- `--method wrote` is gone: it turned any score into a pass. Old `wrote` records count as `review`. `pair` is documented.
+
+### Fixed
+
+- Understanding is never recorded for an AI agent's identity. When git's user is, say, `noreply@anthropic.com`, `mark`, `quiz_brief` and `record_understanding` ask for the person's email instead.
+- `--score 1.5` recorded 0.015. Scores are 0 to 1, or whole percentages from 2 to 100; anything else, NaN included, is an error. `config set pass_score 80` now works too.
+- A typo in a quiz path, an empty staging area, or a file with no AI-written code said "already understands every AI-written line". Each now says what actually happened, and an unknown path is an error. `who_understands` returns `found`.
+- One malformed ledger line (a time without a zone, a number, `null`) crashed every command, and a NaN score counted as understood. Bad lines are skipped with one warning naming them, and records duplicated by merges count once.
+- `trend --since` and `ai_trend(since=…)` reject anything that isn't an ISO date or "N units ago".
+
 ## [0.7.4] - 2026-12-04
 
 Security fixes from an independent review. Upgrade now if you run Grok-map, its MCP server, the VS Code extension, the GitHub Action or the Docker image on repositories you didn't write.

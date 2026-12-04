@@ -658,7 +658,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     );
     if (ok !== yes) return;
     try {
-      await run(["mark", rel, "--score", "0.5", "--method", "review", "--note", "marked as reviewed in the VS Code panel"], repo);
+      await run(["mark", rel, "--score", "0.5", "--method", "review", "--note", "marked as reviewed in the VS Code panel", "--yes"], repo);
       await vscode.commands.executeCommand("grokmap.refresh");
       await this.load();
     } catch (err) {

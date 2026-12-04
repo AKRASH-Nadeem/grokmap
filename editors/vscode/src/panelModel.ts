@@ -626,6 +626,7 @@ export function markArgs(targets: QuizTarget[], score: number, note: string, met
     method,
     "--note",
     note,
+    "--yes", // the panel is where the person confirmed; there is no terminal to ask in
   ];
 }
 
