@@ -15,7 +15,7 @@ from grokmap.badge import render_badge
 from grokmap.config import DEFAULT_TOML, load_config
 from grokmap.fsutil import UnsafePathError, safe_append, safe_write
 from grokmap.ledger import METHODS, ledger_path, load_ledger
-from grokmap.quiz import build_targets, check_paths, empty_reason, mark, render_json, render_markdown, truncate
+from grokmap.quiz import BulkMark, build_targets, check_paths, empty_reason, mark, render_json, render_markdown, truncate
 from grokmap.report import render_report, write_report
 from grokmap.scan import STATE_GITIGNORE, scan_repo
 from grokmap.score import evaluate
@@ -295,12 +295,33 @@ def cmd_quiz(args) -> int:
     return 0
 
 
+BULK_FILES = 20  # mark asks before recording more files than this at once
+
+
 def cmd_mark(args) -> int:
     root, cfg = _context(args)
     who = args.who or gitutil.current_user(root)
     try:
         specs = [_user_spec(root, args, p) for p in args.paths]
-        recs = mark(root, cfg, specs, args.score, args.method, who, args.lines, args.note or "")
+
+        def record(limit):
+            return mark(root, cfg, specs, args.score, args.method, who, args.lines, args.note or "", (("source", "cli"),), limit)
+
+        try:
+            recs = record(None if args.yes else BULK_FILES)
+        except BulkMark as bulk:
+            if not sys.stdin.isatty():
+                print(
+                    f"grokmap mark: {bulk}. Understanding is meant to be shown file by file; "
+                    "if that's really what you mean, run it again with --yes.",
+                    file=sys.stderr,
+                )
+                return 2
+            answer = input(f"grokmap: {bulk} for {who}. Record it? [y/N] ").strip().lower()
+            if answer not in ("y", "yes"):
+                print("grokmap mark: nothing recorded.")
+                return 1
+            recs = record(None)
     except (ValueError, FileNotFoundError) as exc:
         print(f"grokmap mark: {exc}", file=sys.stderr)
         return 2
@@ -616,6 +637,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--lines", help="line ranges for a single file, e.g. 10-40,55-60")
     s.add_argument("--who", help="person (default: git user.email)")
     s.add_argument("--note", help="optional note stored with the record")
+    s.add_argument("--yes", action="store_true", help="don't ask before recording more than 20 files or the whole repository")
     s.set_defaults(func=cmd_mark)
 
     s = sub.add_parser("who", help="who understands the AI-written code in a file or folder")

@@ -17,7 +17,7 @@ grokmap --version || pipx install grokmap || pip install --user grokmap
 
 If none of those work, `uvx grokmap <command>` runs it without installing. In a repo that has never used Grok-map, run `grokmap init` (it adds `.grokmap.toml`, the ledger and a merge rule) and tell the user what it created.
 
-If the Grok-map MCP tools are connected (`comprehension_risk`, `quiz_brief`, `record_understanding`…), use them instead of the CLI: they return the same data as structured results. Before you change a file, `comprehension_risk` tells you how carefully to tread: at *high* or *very high*, keep the diff small, explain what you changed and why, and offer a quiz afterwards.
+If the Grok-map MCP tools are connected (`comprehension_risk`, `quiz_brief`, `record_understanding`…), use them instead of the CLI: they return the same data as structured results. `quiz_brief` returns a `quiz_id`; pass it to `record_understanding` after the quiz (it records exactly that brief's lines). Before you change a file, `comprehension_risk` tells you how carefully to tread: at *high* or *very high*, keep the diff small, explain what you changed and why, and offer a quiz afterwards.
 
 ## When to use it
 
@@ -51,13 +51,15 @@ Do not offer a quiz after trivial edits (typos, renames, formatting, one-line co
 
    - If the person prefers to explain the change in their own words instead of a quiz, grade the explanation the same way and use `--method explain`.
    - If they only want to note that they skimmed it, use `--method review` (counts as half-understood).
+   - If you worked through the code together, use `--method pair` with `--who` set to them.
 
 5. **Remind them to commit the ledger** (`.grokmap/ledger.jsonl`) with their change, so the rest of the team sees it.
 
 ## Rules
 
 - **Never record a result the person did not earn.** No marking without their answers, no rounding up, no marking on someone else's behalf. `--who` is only for when the user explicitly tells you who is answering.
-- **Never mark your own code as understood** because you wrote it. The ledger is about people.
+- **Never mark your own code as understood** because you wrote it. The ledger is about people. If git's user is an agent identity (for example `noreply@anthropic.com`), Grok-map refuses: ask the person for their email and pass `--who`.
+- **Mark what the brief covered**, not whole folders or the repository. `grokmap mark` asks before recording more than 20 files at once; don't pass `--yes` for the user.
 - Keep it short. A quiz is 2 to 5 questions. If the brief says it was cut down, finish this round and offer another later.
 - If the user is frustrated or busy, stop the quiz at once and do not record anything.
 - Grok-map only reads git history and local files. Do not send code anywhere to grade answers; grade them yourself.

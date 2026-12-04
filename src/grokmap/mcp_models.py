@@ -98,6 +98,7 @@ class WhoUnderstands(_Model):
 
 class RecordWith(_Model):
     tool: str
+    quiz_id: str | None = Field(default=None, description="Pass this to record_understanding.")
     paths: list[str] = Field(description="Pass these unchanged to record_understanding.")
     method: str
     score: str
@@ -105,6 +106,9 @@ class RecordWith(_Model):
 
 class QuizBrief(_Model):
     who: str = Field(description="Person being quizzed.")
+    quiz_id: str | None = Field(
+        default=None, description="Identifies this brief. record_understanding needs it for method quiz or explain."
+    )
     nothing_to_quiz: bool = Field(description="True if there is nothing to quiz on; nothing_reason says why.")
     nothing_reason: str | None = Field(
         default=None,

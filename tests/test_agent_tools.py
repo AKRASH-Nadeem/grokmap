@@ -23,14 +23,16 @@ def test_risk_drops_after_quiz_and_rises_for_critical(mixed_repo):
     brief = agent_tools.quiz_brief(["src/ai.py"], repo=root)
     assert not brief["nothing_to_quiz"] and brief["record_with"]["paths"][0].startswith("src/ai.py:")
     assert "## Code to quiz on" in brief["brief_markdown"]
-    rec = agent_tools.record_understanding(brief["record_with"]["paths"], 0.9, repo=root)
+    rec = agent_tools.record_understanding(brief["record_with"]["paths"], 0.9, repo=root, quiz_id=brief["quiz_id"])
     assert rec["counts_as"] == "understood" and rec["files"] == ["src/ai.py"]
     after = agent_tools.comprehension_risk(["src/ai.py"], root)["results"][0]
     assert after["risk"] == "low" and after["understood_by"] == {"dev@example.com": 7}
     assert agent_tools.quiz_brief(["src/ai.py"], repo=root)["nothing_to_quiz"]
 
     (mixed_repo.root / ".grokmap.toml").write_text('[grokmap]\ncritical = ["src/bot.py"]\n')
-    agent_tools.record_understanding(["src/bot.py:1-4"], 1.0, repo=root)  # 4 of 5 lines understood -> 20% debt
+    bot_brief = agent_tools.quiz_brief(["src/bot.py"], repo=root)
+    # 4 of 5 lines understood -> 20% debt
+    agent_tools.record_understanding(["src/bot.py:1-4"], 1.0, repo=root, quiz_id=bot_brief["quiz_id"])
     bot = agent_tools.comprehension_risk(["src/bot.py"], root)["results"][0]
     assert bot["critical_path"] and bot["risk"] == "high"  # medium, bumped one level for a critical path
 

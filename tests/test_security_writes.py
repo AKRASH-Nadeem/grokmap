@@ -89,7 +89,7 @@ def test_symlinked_ledger_is_refused_over_mcp(mixed_repo, victim):
     (root / ".grokmap").mkdir()
     (root / ".grokmap" / "ledger.jsonl").symlink_to(victim)
     with pytest.raises(UnsafePathError):
-        agent_tools.record_understanding(["src/ai.py"], 1.0, who="dev@example.com", repo=str(root))
+        agent_tools.record_understanding(["src/ai.py"], 1.0, method="review", who="dev@example.com", repo=str(root))
     assert _untouched(victim)
 
 
@@ -162,7 +162,7 @@ def test_status_markdown_escapes_repository_names(mixed_repo, capsys):
 def test_mcp_record_fields_are_cleaned_and_capped(mixed_repo):
     root = mixed_repo.root
     out = agent_tools.record_understanding(
-        ["src/ai.py"], 1.0, who="pri\x1b[31mya@example.com" + "x" * 500, note="n\x00ote" * 400, repo=str(root)
+        ["src/ai.py"], 1.0, "review", who="pri\x1b[31mya@example.com" + "x" * 500, note="n\x00ote" * 400, repo=str(root)
     )
     assert "\x1b" not in out["who"] and len(out["who"]) <= 200
     rec = json.loads((root / ".grokmap" / "ledger.jsonl").read_text().splitlines()[-1])

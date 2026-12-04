@@ -252,7 +252,7 @@ def test_recording_nothing_is_an_error(mixed_repo):
 
     (mixed_repo.root / "blank.py").write_text("\n\n}\n")
     mixed_repo.commit("blank")
-    with pytest.raises(ValueError, match="nothing recorded"):
+    with pytest.raises(ValueError, match="nothing to record"):
         agent_tools.record_understanding(["blank.py"], 1.0, method="review", who="p@x.io", repo=str(mixed_repo.root))
 
 
@@ -268,3 +268,105 @@ def test_trend_since_garbage_is_an_error(mixed_repo, capsys):
     assert "since must be" in capsys.readouterr().err
     with pytest.raises(ValueError, match="since must be"):
         agent_tools.ai_trend(since="--output=/tmp/x", repo=str(mixed_repo.root))
+
+
+# --- 2.1: one call can't mark the whole repository understood ---------------------------------
+
+
+def test_mcp_quiz_records_need_the_brief_and_stay_inside_it(mixed_repo):
+    from grokmap import agent_tools
+
+    root = str(mixed_repo.root)
+    with pytest.raises(ValueError, match="needs the quiz_id"):
+        agent_tools.record_understanding(["src/ai.py"], 1.0, repo=root)
+    brief = agent_tools.quiz_brief(["src/ai.py"], repo=root)
+    qid = brief["quiz_id"]
+    assert qid and brief["record_with"]["quiz_id"] == qid
+    with pytest.raises(ValueError, match="was not in quiz"):
+        agent_tools.record_understanding(["src/bot.py"], 1.0, repo=root, quiz_id=qid)
+    with pytest.raises(ValueError, match="goes beyond"):
+        agent_tools.record_understanding(["src/ai.py:1-500"], 1.0, repo=root, quiz_id=qid)
+    with pytest.raises(ValueError, match="unknown quiz_id"):
+        agent_tools.record_understanding(None, 1.0, repo=root, quiz_id="0" * 16)
+    with pytest.raises(ValueError, match="was a brief for"):
+        agent_tools.record_understanding(None, 1.0, who="ceo@corp.com", repo=root, quiz_id=qid)
+    out = agent_tools.record_understanding(None, 0.75, repo=root, quiz_id=qid)  # paths default to the brief
+    assert out["files"] == ["src/ai.py"] and out["lines"] == 7
+    rec = json.loads(ledger_path(mixed_repo.root).read_text().splitlines()[-1])
+    assert rec["v"] == 2 and rec["quiz_id"] == qid and rec["source"] == "mcp"
+
+
+@pytest.mark.parametrize("path", [".", "", "src", ".git/config", "untracked.py"])
+def test_mcp_refuses_the_repo_folders_git_internals_and_untracked_files(mixed_repo, path):
+    from grokmap import agent_tools
+
+    (mixed_repo.root / "untracked.py").write_text("x = 1\n")
+    with pytest.raises(ValueError):
+        agent_tools.record_understanding([path], 1.0, method="review", repo=str(mixed_repo.root))
+    assert not ledger_path(mixed_repo.root).exists()
+
+
+def test_mcp_dedupes_paths_and_caps_lines(mixed_repo, monkeypatch):
+    from grokmap import agent_tools
+
+    root = str(mixed_repo.root)
+    out = agent_tools.record_understanding(["src/bot.py"] * 3000, 1.0, method="review", repo=root)
+    assert out["recorded"] == 1 and len(ledger_path(mixed_repo.root).read_text().splitlines()) == 1
+    monkeypatch.setattr(agent_tools, "MAX_RECORD_LINES", 6)
+    with pytest.raises(ValueError, match="limit is 6"):
+        agent_tools.record_understanding(["src/ai.py"], 1.0, method="review", repo=root)
+
+
+def test_pair_needs_someone_other_than_the_git_user(mixed_repo):
+    from grokmap import agent_tools
+
+    root = str(mixed_repo.root)
+    with pytest.raises(ValueError, match="pair needs who"):
+        agent_tools.record_understanding(["src/bot.py"], 1.0, method="pair", repo=root)
+    assert agent_tools.record_understanding(["src/bot.py"], 1.0, method="pair", who="sam@x.io", repo=root)["recorded"]
+
+
+def test_cli_mark_asks_before_marking_the_whole_repository(mixed_repo, monkeypatch, capsys):
+    root = str(mixed_repo.root)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    assert main(["-C", root, "mark", ".", "--score", "1", "--who", "ceo@corp.com"]) == 2
+    assert "--yes" in capsys.readouterr().err and not ledger_path(mixed_repo.root).exists()
+    assert main(["-C", root, "mark", ".", "--score", "1", "--who", "ceo@corp.com", "--yes"]) == 0
+    assert json.loads(ledger_path(mixed_repo.root).read_text().splitlines()[0])["source"] == "cli"
+
+
+def test_mcp_server_asks_the_person_to_confirm_when_it_can(mixed_repo, monkeypatch):
+    pytest.importorskip("mcp")
+    import asyncio
+
+    from grokmap import agent_tools, mcp_server
+
+    monkeypatch.chdir(mixed_repo.root)
+    monkeypatch.setattr(mcp_server, "ALLOWED", [])
+    qid = agent_tools.quiz_brief(["src/ai.py"])["quiz_id"]
+
+    class Ctx:
+        def __init__(self, accept):
+            self.accept = accept
+            self.asked = []
+            self.client_capabilities = type("Caps", (), {"elicitation": object()})()
+            self.session = type(
+                "S", (), {"client_params": type("P", (), {"client_info": type("I", (), {"name": "Claude Code"})()})()}
+            )()
+
+        async def elicit(self, message, schema):
+            self.asked.append(message)
+            return type("R", (), {"action": "accept" if self.accept else "decline", "data": schema(confirm=self.accept)})()
+
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    no = Ctx(False)
+    with pytest.raises(ToolError, match="did not confirm"):
+        asyncio.run(mcp_server.record_understanding(0.8, quiz_id=qid, ctx=no))
+    assert "Record 0.80 (understood) for dev@example.com on 1 file (7 lines)?" in no.asked
+    assert not ledger_path(mixed_repo.root).exists()
+    asyncio.run(mcp_server.record_understanding(0.8, quiz_id=qid, ctx=Ctx(True)))
+    rec = json.loads(ledger_path(mixed_repo.root).read_text().splitlines()[-1])
+    assert rec["source"] == "mcp:Claude Code" and rec["confirmed"] is True
+    asyncio.run(mcp_server.record_understanding(0.8, quiz_id=qid, ctx=None))  # no elicitation support
+    assert json.loads(ledger_path(mixed_repo.root).read_text().splitlines()[-1])["confirmed"] is False

@@ -326,6 +326,15 @@ def render_json(targets: list[Target], who: str, truncated: bool, empty: str | N
     )
 
 
+class BulkMark(ValueError):
+    """A mark that would cover a lot at once (more than `limit` files, or the whole repository)."""
+
+    def __init__(self, files: int, whole: bool):
+        self.files, self.whole = files, whole
+        what = "the whole repository" if whole else f"{files} files"
+        super().__init__(f"that would record understanding for {what} at once")
+
+
 def mark(
     root: Path,
     cfg: Config,
@@ -336,6 +345,7 @@ def mark(
     line_spec: str | None,
     note: str = "",
     extra: tuple[tuple[str, object], ...] = (),
+    max_files: int | None = None,
 ) -> list[Record]:
     """Record understanding for files (optionally only some lines). Directories expand to their files."""
     score = parse_score(score)
@@ -362,6 +372,9 @@ def mark(
             jobs.append((path, rs))
         else:
             raise FileNotFoundError(f"no such file or directory: {path}")
+    whole = any(spec.split(":")[0].strip().rstrip("/") in ("", ".") for spec in specs)
+    if max_files is not None and (whole or len(jobs) > max_files):
+        raise BulkMark(len(jobs), whole)
     if line_spec:
         if len(jobs) != 1:
             raise ValueError("--lines only works with a single file (use path:10-40 for several)")

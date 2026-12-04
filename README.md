@@ -154,7 +154,7 @@ Prefer Docker? `docker build -t grokmap-mcp .` in this repo, then use `docker ru
 | `repo_status` | Debt, AI share and the riskiest files. |
 | `who_understands` | Who has shown they understand a file or folder, so it knows whom to ask. |
 | `quiz_brief` | The exact lines you haven't shown you understand, plus grading rules. |
-| `record_understanding` | Records a quiz, explanation, review or pairing result in the shared ledger. The only tool that writes. |
+| `record_understanding` | Records a quiz, explanation, review or pairing result in the shared ledger. A quiz or explanation needs the `quiz_id` from `quiz_brief` and covers only that brief's lines; clients that support it ask the person to confirm. The only tool that writes. |
 | `pr_comprehension` | The AI-written lines a branch adds and how many are understood. |
 | `ai_trend` | How much of the code added each week or month each agent wrote. |
 

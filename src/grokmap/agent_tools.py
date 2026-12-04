@@ -9,12 +9,22 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from grokmap import gitutil, prdiff, trend
-from grokmap.config import Config, load_config
+from grokmap import briefs, gitutil, prdiff, trend
+from grokmap.config import Config, load_config, parse_score
 from grokmap.detect import check_person
 from grokmap.ledger import METHODS, load_ledger
-from grokmap.quiz import build_targets, check_paths, empty_reason, format_ranges, mark, render_markdown, truncate
-from grokmap.scan import scan_repo
+from grokmap.quiz import (
+    build_targets,
+    check_paths,
+    empty_reason,
+    format_ranges,
+    mark,
+    parse_ranges,
+    read_lines,
+    render_markdown,
+    truncate,
+)
+from grokmap.scan import keyed_lines, scan_repo
 from grokmap.score import Stats, evaluate
 
 RISK_LEVELS = ("none", "low", "medium", "high", "very high")
@@ -188,13 +198,26 @@ def quiz_brief(
     targets, cut = truncate(targets, max_lines)
     specs = [f"{t.path}:{format_ranges(t.ranges)}" for t in targets]
     empty = None if targets else empty_reason(root, cfg, who, scan, norm_paths, diff_base, False, diff_mode)
+    qid = None
+    if targets:
+        head = gitutil.head_sha(root)
+        rs = {t.path: t.ranges for t in targets}
+        qid = briefs.quiz_id(who, head, rs, {t.path: t.lines for t in targets})
+        briefs.save(root, qid, who, head, rs)
     return {
         "who": who,
+        "quiz_id": qid,
         "nothing_to_quiz": not targets,
         **({"nothing_reason": empty} if empty else {}),
         "truncated": cut,
         "line_count": sum(len(t.lines) for t in targets),
-        "record_with": {"tool": "record_understanding", "paths": specs, "method": "quiz", "score": "<mean of grades, 0..1>"},
+        "record_with": {
+            "tool": "record_understanding",
+            "quiz_id": qid,
+            "paths": specs,
+            "method": "quiz",
+            "score": "<mean of grades, 0..1>",
+        },
         "brief_markdown": render_markdown(targets, who, cut, empty=empty),
     }
 
@@ -204,41 +227,150 @@ def _clean(text: str | None, limit: int) -> str:
     return "".join(c for c in (text or "") if c.isprintable()).strip()[:limit]
 
 
-def record_understanding(
-    paths: list[str],
+MAX_RECORD_PATHS = 200
+MAX_RECORD_LINES = 2000
+
+
+def _split_spec(raw: str) -> tuple[str, list[tuple[int, int]] | None]:
+    if ":" in raw and raw.rsplit(":", 1)[1].replace("-", "").replace(",", "").isdigit():
+        p, r = raw.rsplit(":", 1)
+        return p, parse_ranges(r)
+    return raw, None
+
+
+def _within(rs: list[tuple[int, int]] | None, allowed: list[tuple[int, int]]) -> bool:
+    if rs is None:  # the whole file: only if the brief covered it all, which it never claims to
+        return False
+    return all(any(alo <= lo and hi <= ahi for alo, ahi in allowed) for lo, hi in rs)
+
+
+def plan_record(
+    paths: list[str] | None,
     score: float,
     method: str = "quiz",
     who: str | None = None,
     note: str = "",
     repo: str | None = None,
+    quiz_id: str | None = None,
 ) -> dict:
-    """Record that a person showed they understand files or line ranges (path or path:10-40,55-60)."""
+    """Check a record_understanding call and work out exactly what it would record, without writing.
+
+    Raises ValueError with an instruction for the agent when the call isn't allowed.
+    """
     if method not in METHODS:
         raise ValueError(f"method must be one of {', '.join(METHODS)}")
     root, cfg = _root(repo)
-    who = _clean(who, 200) or gitutil.current_user(root)
-    note = _clean(note, 500)
-    specs = []
-    for raw in paths:
-        if ":" in raw and raw.rsplit(":", 1)[1].replace("-", "").replace(",", "").isdigit():
-            p, r = raw.rsplit(":", 1)
-            specs.append(f"{_norm(p, root)}:{r}")
-        else:
-            specs.append(_norm(raw, root))
-    recs = mark(root, cfg, specs, score, method, who, None, note)
+    score = parse_score(score)
+    brief = briefs.load(root, quiz_id) if quiz_id else None
+    if method in ("quiz", "explain") and brief is None:
+        raise ValueError(
+            f"method {method} needs the quiz_id from quiz_brief: call quiz_brief, quiz the person on that brief, "
+            "then record the result with its quiz_id"
+        )
+    me = gitutil.current_user(root)
+    who = _clean(who, 200)
+    if brief is not None:
+        if who and who != brief["who"]:
+            raise ValueError(f"quiz_id {quiz_id} was a brief for {brief['who']}, not {who}")
+        who = brief["who"]
+    if method == "pair" and (not who or who == me):
+        raise ValueError("method pair needs who: the person you paired with (not the git user running this)")
+    who = check_person(who or me, cfg.ai_patterns)
+
+    raw_paths = list(dict.fromkeys(paths or []))  # duplicates count once
+    if not raw_paths and brief is not None:
+        raw_paths = [f"{p}:{format_ranges(rs)}" for p, rs in brief["ranges"].items()]
+    if not raw_paths:
+        raise ValueError("paths is empty: pass the paths quiz_brief returned")
+    if len(raw_paths) > MAX_RECORD_PATHS:
+        raise ValueError(f"too many paths ({len(raw_paths)}); record at most {MAX_RECORD_PATHS} at a time")
+
+    tracked = {tf.path for tf in gitutil.tracked_files(root)}
+    jobs: dict[str, list[tuple[int, int]] | None] = {}
+    for raw in raw_paths:
+        p, rs = _split_spec(raw)
+        p = _norm(p, root)
+        if p in ("", "."):
+            raise ValueError("record_understanding takes files, not the whole repository")
+        if p == ".git" or p.startswith(".git/"):
+            raise ValueError(f"not a source file: {p}")
+        full = root / p
+        if full.is_dir():
+            raise ValueError(f"{p} is a folder: pass the files (and line ranges) quiz_brief returned")
+        in_brief = brief is not None and p in brief["ranges"]
+        if p not in tracked and not in_brief:
+            raise ValueError(f"{p} is not a tracked file in this repository")
+        if brief is not None:
+            if not in_brief:
+                raise ValueError(f"{p} was not in quiz {quiz_id}: record only the paths that brief gave you")
+            rs = rs if rs is not None else brief["ranges"][p]
+            if not _within(rs, brief["ranges"][p]):
+                raise ValueError(f"{raw} goes beyond the lines quiz {quiz_id} covered ({format_ranges(brief['ranges'][p])})")
+        prev = jobs.get(p, [])
+        jobs[p] = None if rs is None or prev is None else [*prev, *rs]
+
+    lines = 0
+    for p, rs in jobs.items():
+        lines += sum(1 for n, _, _ in keyed_lines(read_lines(root, p)) if rs is None or any(lo <= n <= hi for lo, hi in rs))
+    if lines == 0:
+        raise ValueError("nothing to record: those paths have no meaningful lines (check the paths quiz_brief gave you)")
+    if lines > MAX_RECORD_LINES:
+        raise ValueError(f"that would record {lines} lines at once (the limit is {MAX_RECORD_LINES}); quiz on smaller parts")
+    specs = [p if rs is None else f"{p}:{format_ranges(rs)}" for p, rs in jobs.items()]
+    state = "skimmed" if method == "review" or score < cfg.pass_score else "understood"
+    return {
+        "repo": str(root),
+        "specs": specs,
+        "files": len(specs),
+        "lines": lines,
+        "who": who,
+        "score": score,
+        "method": method,
+        "note": _clean(note, 500),
+        "quiz_id": quiz_id,
+        "counts_as": state,
+    }
+
+
+def commit_record(plan: dict, source: str = "mcp", confirmed: bool | None = None) -> dict:
+    """Write a planned record (from plan_record) to the ledger."""
+    root, cfg = _root(plan["repo"])
+    extra: list[tuple[str, object]] = [("source", source)]
+    if plan["quiz_id"]:
+        extra.append(("quiz_id", plan["quiz_id"]))
+    if confirmed is not None:
+        extra.append(("confirmed", confirmed))
+    recs = mark(root, cfg, plan["specs"], plan["score"], plan["method"], plan["who"], None, plan["note"], tuple(extra))
     if not recs:
-        raise ValueError("nothing recorded: those paths have no meaningful lines (check the paths quiz_brief gave you)")
-    state = "skimmed" if (method == "review" or (recs and recs[0].score < cfg.pass_score)) else "understood"
+        raise ValueError("nothing recorded: those paths have no meaningful lines")
     return {
         "recorded": len(recs),
-        "who": who,
-        "score": round(recs[0].score, 3) if recs else None,
-        "counts_as": state if recs else None,
+        "who": plan["who"],
+        "score": round(recs[0].score, 3),
+        "counts_as": plan["counts_as"],
         "lines": sum(r.size for r in recs),
         "files": [r.path for r in recs],
         "ledger": ".grokmap/ledger.jsonl",
         "reminder": "Ask the user to commit .grokmap/ledger.jsonl with their change so the team shares it.",
     }
+
+
+def record_understanding(
+    paths: list[str] | None,
+    score: float,
+    method: str = "quiz",
+    who: str | None = None,
+    note: str = "",
+    repo: str | None = None,
+    quiz_id: str | None = None,
+    source: str = "mcp",
+) -> dict:
+    """Record that a person showed they understand line ranges (path:10-40,55-60) from a quiz brief.
+
+    quiz and explain need the brief's quiz_id and may only record lines from it; review (counts as
+    skimmed) and pair (needs who) don't. Files only: no folders, no whole repository.
+    """
+    return commit_record(plan_record(paths, score, method, who, note, repo, quiz_id), source, None)
 
 
 def pr_comprehension(base: str = "origin/main", repo: str | None = None) -> dict:

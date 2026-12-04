@@ -15,9 +15,9 @@ from grokmap import __version__, agent_tools, gitutil
 
 try:
     import mcp_types
-    from mcp.server.mcpserver import MCPServer
+    from mcp.server.mcpserver import Context, MCPServer
     from mcp.server.mcpserver.exceptions import ToolError
-    from pydantic import Field
+    from pydantic import BaseModel, Field
 
     from grokmap import mcp_models as m
 except ImportError as exc:  # pragma: no cover - exercised by the CLI message test
@@ -32,7 +32,7 @@ Follow its "advice": the higher the risk, the smaller and better-explained your 
 - When the user asks who knows a part of the code or who should review it, call who_understands.
 - After you finish a substantial change the user will commit, offer once (one line, never forced) to quiz them. \
 If they agree: call quiz_brief with uncommitted=true, ask the questions one at a time as the brief describes, grade honestly, \
-then call record_understanding with the paths the brief gives you.
+then call record_understanding with the brief's quiz_id.
 - Never call record_understanding without real answers from the person, never round scores up, and never record \
 understanding for code because you wrote it. The ledger is about people.
 - For a branch or pull request, pr_comprehension summarizes the AI-written lines it adds and how many anyone understands.
@@ -172,41 +172,84 @@ def quiz_brief(
 
     When to use: the user asks to be quizzed, or agrees to a quiz after you finished a change (uncommitted=true for
     that change, diff_base='main' for a whole branch, paths for specific code). Ask 2 to 6 questions one at a time,
-    grade each 0, 0.5 or 1, then call record_understanding with record_with.paths and the mean grade.
+    grade each 0, 0.5 or 1, then call record_understanding with the quiz_id and the mean grade.
 
     Returns {"who", "nothing_to_quiz", "nothing_reason", "line_count", "truncated", "brief_markdown" (the code and
-    quiz rules), "record_with": {"tool", "paths", "method", "score"}}. If nothing_to_quiz is true, tell the person
+    quiz rules), "quiz_id", "record_with": {"tool", "quiz_id", "paths", "method", "score"}}. The brief lasts a day. If nothing_to_quiz is true, tell the person
     nothing_reason (no changes, no AI-written code in scope, or already understood). A path that matches no tracked
     file is an error: check it for a typo. Read-only: nothing is recorded until you call record_understanding."""
     return m.QuizBrief.model_validate(agent_tools.quiz_brief(paths, uncommitted, diff_base, who, max_lines, repo))
 
 
+class Confirm(BaseModel):
+    confirm: bool = Field(description="Record this result?")
+
+
+def _client_name(ctx: Context | None) -> str:
+    try:
+        info = ctx.session.client_params.client_info  # type: ignore[union-attr]
+        return "".join(c for c in info.name if c.isprintable())[:60] or "unknown"
+    except AttributeError:
+        return "unknown"
+
+
 @server.tool(annotations=WRITE)
-@friendly
-def record_understanding(
-    paths: Annotated[list[str], Field(description="Paths exactly as quiz_brief returned them, e.g. 'src/a.py:10-40,55-60'.")],
+async def record_understanding(
     score: Annotated[float, Field(description="Mean of the grades, 0 to 1.", ge=0, le=1)],
+    quiz_id: Annotated[
+        str | None,
+        Field(description="The quiz_id quiz_brief returned. Required for method quiz or explain."),
+    ] = None,
+    paths: Annotated[
+        list[str] | None,
+        Field(
+            description="Paths exactly as quiz_brief returned them, e.g. 'src/a.py:10-40'. Defaults to the whole brief.",
+            max_length=200,
+        ),
+    ] = None,
     method: Annotated[
         Literal["quiz", "explain", "review", "pair"],
-        Field(description="quiz: answered questions. explain: explained the change back. review: only skimmed (counts as half)."),
+        Field(
+            description="quiz: answered questions. explain: explained the change back (both need quiz_id). "
+            "review: only read it (counts as skimmed). pair: worked through it together (needs who)."
+        ),
     ] = "quiz",
     who: Annotated[
         str | None,
-        Field(description="Person who answered. Defaults to git user.email. Only set it when the user says who is answering."),
+        Field(description="Person who answered. Defaults to the brief's person, or git user.email."),
     ] = None,
     note: Annotated[str, Field(description="Optional short note stored with the record.")] = "",
     repo: RepoArg = None,
+    ctx: Context | None = None,
 ) -> m.RecordResult:
     """Record in the shared ledger (.grokmap/ledger.jsonl) that a person showed they understand these lines.
 
-    When to use: only after the person actually answered a quiz from quiz_brief, explained the change back to you,
-    reviewed it, or paired on it, with the score they earned. Never record understanding because you or they wrote
-    the code, and never round scores up. This is the only tool that writes: it appends to the ledger and changes
-    nothing else. Lines edited later count as not understood again.
+    When to use: only after the person actually answered a quiz from quiz_brief (pass its quiz_id), explained the
+    change back to you (also with the quiz_id), reviewed it, or paired on it, with the score they earned. Never record
+    understanding because you or they wrote the code, never for an AI agent's identity, and never round scores up.
+    Only files and line ranges from the brief: not folders or the whole repository, at most 2,000 lines. When your
+    client supports it, the person is asked to confirm first. This is the only tool that writes: it appends to the
+    ledger and changes nothing else. Lines edited later count as not understood again.
 
     Returns {"recorded", "who", "score", "counts_as" (understood, or skimmed for low scores and reviews),
     "files", "lines", "ledger" (its path), "reminder"}."""
-    return m.RecordResult.model_validate(agent_tools.record_understanding(paths, score, method, who, note, repo))
+    try:
+        check_repo(repo)
+        plan = agent_tools.plan_record(paths, score, method, who, note, repo, quiz_id)
+        confirmed: bool | None = False
+        caps = ctx.client_capabilities if ctx is not None else None
+        if caps is not None and caps.elicitation is not None:
+            files = f"{plan['files']} file{'s' if plan['files'] != 1 else ''}"
+            answer = await ctx.elicit(  # type: ignore[union-attr]
+                f"Record {plan['score']:.2f} ({plan['counts_as']}) for {plan['who']} on {files} ({plan['lines']} lines)?",
+                Confirm,
+            )
+            if answer.action != "accept" or not answer.data.confirm:
+                raise ValueError("not recorded: the person did not confirm")
+            confirmed = True
+        return m.RecordResult.model_validate(agent_tools.commit_record(plan, f"mcp:{_client_name(ctx)}", confirmed))
+    except (ValueError, FileNotFoundError, gitutil.GitError) as exc:
+        raise ToolError(str(exc)) from None
 
 
 @server.tool(annotations=READ)
@@ -250,7 +293,7 @@ def quiz_me() -> str:
     return (
         "Call Grok-map's quiz_brief tool with uncommitted=true. Then quiz me on that code exactly as the brief says: "
         "one question at a time, wait for my answer, grade it honestly, explain the right answer briefly. At the end, "
-        "call record_understanding with the paths from the brief and my average score, and tell me my score."
+        "call record_understanding with the brief's quiz_id and my average score, and tell me my score."
     )
 
 
