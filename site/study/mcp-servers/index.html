@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Inside the MCP reference servers: 94% of recent commits are AI co-authored · Grok-map</title>
+<title>Inside the MCP reference servers: most recent commits carry a Claude trailer, mostly from one maintainer's branch · Grok-map</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg">
 <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
-<meta name="description" content="A close look at modelcontextprotocol/servers with Grok-map: 780 of 831 commits since August 2026 were co-authored by Claude, including 72 security fixes, and 93% of the code at HEAD was last changed by one.">
+<meta name="description" content="A close look at modelcontextprotocol/servers with Grok-map: 783 of 831 commits since August 2026 carry a Claude trailer, 769 of them from one maintainer's unsquashed rewrite branch; counted per merged change it is 19 of 41.">
 <link rel="canonical" href="https://aadithya-kl.github.io/grokmap/study/mcp-servers/">
 <meta property="og:type" content="article">
-<meta property="og:title" content="Inside the MCP reference servers: 94% of recent commits are AI co-authored">
+<meta property="og:title" content="Inside the MCP reference servers: most recent commits carry a Claude trailer, mostly from one maintainer's branch">
 <meta property="og:description" content="What one of the most-used open-source agent projects looks like when a coding agent co-writes almost every change, measured with Grok-map.">
 <meta property="og:url" content="https://aadithya-kl.github.io/grokmap/study/mcp-servers/">
 <meta property="og:image" content="https://aadithya-kl.github.io/grokmap/social-preview.png">
@@ -19,7 +19,7 @@
 {
   "@context": "https://schema.org",
   "@type": "Article",
-  "headline": "Inside the MCP reference servers: 94% of recent commits are AI co-authored",
+  "headline": "Inside the MCP reference servers: most recent commits carry a Claude trailer, mostly from one maintainer's branch",
   "author": { "@type": "Person", "name": "K. L. Aadithya", "url": "https://github.com/Aadithya-kl" },
   "datePublished": "2026-12-02",
   "image": "https://aadithya-kl.github.io/grokmap/social-preview.png",
@@ -48,13 +48,16 @@
 </div></nav>
 
 <article>
-<h1>Inside the MCP reference servers: 94% of recent commits are AI co-authored</h1>
+<h1>Inside the MCP reference servers: most recent commits carry a Claude trailer, mostly from one maintainer's branch</h1>
 <div class="meta">A close look at <a href="https://github.com/modelcontextprotocol/servers">modelcontextprotocol/servers</a> · 2026-12-02 · measured with Grok-map 0.8 at commit <code>b502fd9</code></div>
 
 <p>Our <a href="../">study of 18 well-known repositories</a> found one project where AI co-authorship is no longer a share of the work but nearly all of it: the Model Context Protocol reference servers, the filesystem, git, fetch, memory and other servers that many people install first when they try MCP. This page looks at what that means for the code that is there today.</p>
 
+<p><strong>Read this first.</strong> The per-commit share is dominated by one maintainer's long rewrite branch, merged with all its commits. Counted per merged change (each commit on the default branch once, a merge standing for its whole branch) the share is 46%, not 94%. Both numbers are below, and the <a href="../">main study</a> reports both for every repository. Numbers here were recomputed on 2026-12-05 with stricter detection that matches co-authors by an agent's identity, not by name.</p>
+
 <div class="stats">
-  <div class="stat"><b>780 of 831</b><span>non-merge commits since 1 Aug 2026 co-authored by Claude (94%)</span></div>
+  <div class="stat"><b>783 of 831</b><span>non-merge commits since 1 Aug 2026 carry a Claude trailer (94%); 769 of those come from one maintainer's unsquashed branch</span></div>
+  <div class="stat"><b>19 of 41</b><span>changes merged to the default branch since 1 Aug 2026 include such a commit (46%)</span></div>
   <div class="stat"><b>72</b><span>of those commits fix security advisories (33 distinct GHSAs)</span></div>
   <div class="stat"><b>93%</b><span>of the meaningful lines at HEAD were last changed by an AI co-authored commit</span></div>
   <div class="stat"><b>43%</b><span>of those AI-written lines are tests</span></div>

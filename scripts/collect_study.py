@@ -50,7 +50,7 @@ def git(*args: str, cwd: Path | None = None) -> str:
 def clone(repo: str, cache: Path) -> Path:
     dest = cache / (repo.replace("/", "__") + ".git")
     if dest.exists():
-        git("fetch", "-q", "--filter=tree:0", "origin", "+HEAD:HEAD", cwd=dest)
+        git("fetch", "-q", "--filter=tree:0", "origin", cwd=dest)
     else:
         git("clone", "-q", "--bare", "--filter=tree:0", "--single-branch", f"https://github.com/{repo}", str(dest))
     return dest
