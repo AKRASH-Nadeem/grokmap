@@ -1,1 +1,2 @@
 .grokmap/ledger.jsonl merge=union
+*.bat text eol=crlf
