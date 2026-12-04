@@ -1,0 +1,42 @@
+# Grok-map's own settings: it measures itself in CI (the dogfood job and the README badge).
+
+[grokmap]
+# the site, the study data and translations are content, not code to quiz on
+exclude = ["site/**", "docs/**", "editors/vscode/l10n/**", "editors/vscode/package.nls.*.json"]
+
+# Commits made with Claude before every commit carried a Co-Authored-By trailer (up to 0.7.3).
+# They were pushed from Claude's sessions as bundles; listing them keeps Grok-map's number honest.
+[grokmap.ai_commits]
+"37fa117883cb" = "claude"
+"f196f738562c" = "claude"
+"ef82629e4dc6" = "claude"
+"260bb4c73be8" = "claude"
+"73a511679857" = "claude"
+"27cefbd7743b" = "claude"
+"fdad9a9bc597" = "claude"
+"6272351fe5aa" = "claude"
+"b76aa9427130" = "claude"
+"36cf9fadae84" = "claude"
+"d90aed435383" = "claude"
+"26b783bd4fe3" = "claude"
+"ae01d2d66348" = "claude"
+"024871d121f2" = "claude"
+"e285ef8cd677" = "claude"
+"874182092baf" = "claude"
+"eb4b5e4ba33b" = "claude"
+"f6495a3c3c90" = "claude"
+"a980c9f6f324" = "claude"
+"fcf6a535ed9d" = "claude"
+"ed568ab71587" = "claude"
+"275a358f0329" = "claude"
+"833c8cecaca6" = "claude"
+"6e9453c3e556" = "claude"
+"ba0f86a84c77" = "claude"
+"0fe4f3b03f42" = "claude"
+"dce61f1c8d92" = "claude"
+"77e4706402d8" = "claude"
+"e73043cc9a45" = "claude"
+"2614fef18a02" = "claude"
+"146be7b46d98" = "claude"
+"462e05e8d679" = "claude"
+"3d69c2174671" = "claude"

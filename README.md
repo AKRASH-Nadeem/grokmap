@@ -64,6 +64,8 @@ Pay it down: ask your coding agent to run `grokmap quiz <file>` and quiz you.
 
 ## How much of your code is AI-written?
 
+Grok-map is built with Claude. Here is our own number: ![Grok-map's own comprehension debt](docs/grokmap-self-badge.svg) (from `grokmap badge` on this repository; every commit is listed as Claude's in [`.grokmap.toml`](.grokmap.toml) or carries a Claude trailer).
+
 `grokmap status` answers that in seconds, and `grokmap trend` shows how it changed month by month. We ran it on 18 well-known open-source projects. In VS Code, 74% of commits from August to October 2026 carry a Copilot co-author trailer (73% of merged changes). Most recent commits in the [MCP reference servers](https://github.com/modelcontextprotocol/servers) carry a Claude trailer, but largely from one maintainer's unsquashed rewrite branch: per merged change it is about 41%. Read the [full study](https://aadithya-kl.github.io/grokmap/study/), including its limitations.
 
 New to the idea? [What is comprehension debt, and how do you measure it?](https://aadithya-kl.github.io/grokmap/comprehension-debt/)
