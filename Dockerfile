@@ -3,7 +3,7 @@
 FROM python:3.12-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/* \
-    && git config --system --add safe.directory '*'
+    && git config --system --add safe.directory /repo
 WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
