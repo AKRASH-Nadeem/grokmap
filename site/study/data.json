@@ -1,22 +1,25 @@
 {
- "generated": "2026-11-27",
- "grokmap": "0.2.0",
+ "generated": "2026-12-04",
+ "grokmap": "0.7.4",
  "since": "2025-01-01",
- "claude_trailer_commits_on_github": 12420126,
  "repos": [
   {
    "repo": "oven-sh/bun",
-   "commits": 7567,
-   "ai_commits": 932,
+   "head": "05c7ade89a11e148c552ef8cb0089462aebea68d",
+   "commits": 7668,
+   "ai_commits": 997,
    "tools": {
-    "claude": 924,
+    "claude": 989,
+    "cursor": 6,
     "ai": 1,
-    "devin": 1,
-    "cursor": 6
+    "devin": 1
    },
-   "share_2025": 14.0,
-   "share_recent": 2.8,
+   "share_2025": 13.7,
+   "share_recent": 2.6,
    "commits_recent": 1898,
+   "changes_recent": 1847,
+   "share_recent_changes": 2.7,
+   "top_author_share_of_ai_recent": 78.0,
    "monthly": [
     {
      "m": "2025-01",
@@ -61,17 +64,17 @@
     {
      "m": "2025-09",
      "all": 260,
-     "ai": 99
+     "ai": 93
     },
     {
      "m": "2025-10",
      "all": 292,
-     "ai": 89
+     "ai": 85
     },
     {
      "m": "2025-11",
      "all": 209,
-     "ai": 44
+     "ai": 43
     },
     {
      "m": "2025-12",
@@ -86,17 +89,17 @@
     {
      "m": "2026-02",
      "all": 157,
-     "ai": 99
+     "ai": 97
     },
     {
      "m": "2026-03",
      "all": 175,
-     "ai": 75
+     "ai": 70
     },
     {
      "m": "2026-04",
      "all": 383,
-     "ai": 8
+     "ai": 6
     },
     {
      "m": "2026-05",
@@ -106,7 +109,7 @@
     {
      "m": "2026-06",
      "all": 353,
-     "ai": 2
+     "ai": 1
     },
     {
      "m": "2026-07",
@@ -121,43 +124,59 @@
     {
      "m": "2026-09",
      "all": 560,
-     "ai": 4
+     "ai": 3
     },
     {
      "m": "2026-10",
      "all": 296,
-     "ai": 49
+     "ai": 47
     },
     {
      "m": "2026-11",
-     "all": 269,
-     "ai": 156
+     "all": 295,
+     "ai": 192
+    },
+    {
+     "m": "2026-12",
+     "all": 75,
+     "ai": 52
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/oven-sh/bun"
+   }
   },
   {
    "repo": "sst/opencode",
-   "commits": 23341,
-   "ai_commits": 60,
+   "head": "185232200ca03c685825ad40ff2c41b047c4750f",
+   "commits": 23929,
+   "ai_commits": 3624,
    "tools": {
-    "claude": 42,
-    "devin": 2,
+    "opencode": 3564,
+    "claude": 44,
     "copilot": 12,
     "cursor": 3,
     "gemini": 1
    },
-   "share_2025": 0.2,
-   "share_recent": 0.2,
+   "share_2025": 7.0,
+   "share_recent": 21.4,
    "commits_recent": 5474,
+   "changes_recent": 1695,
+   "share_recent_changes": 24.7,
+   "top_author_share_of_ai_recent": 61.8,
    "monthly": [
     {
      "m": "2025-03",
-     "all": 7,
+     "all": 8,
      "ai": 0
     },
     {
      "m": "2025-04",
-     "all": 143,
+     "all": 142,
      "ai": 0
     },
     {
@@ -173,112 +192,128 @@
     {
      "m": "2025-07",
      "all": 644,
-     "ai": 1
+     "ai": 9
     },
     {
      "m": "2025-08",
      "all": 620,
-     "ai": 0
+     "ai": 63
     },
     {
      "m": "2025-09",
-     "all": 513,
-     "ai": 0
+     "all": 514,
+     "ai": 52
     },
     {
      "m": "2025-10",
-     "all": 698,
-     "ai": 1
+     "all": 697,
+     "ai": 58
     },
     {
      "m": "2025-11",
      "all": 1045,
-     "ai": 3
+     "ai": 139
     },
     {
      "m": "2025-12",
-     "all": 1854,
-     "ai": 10
+     "all": 1856,
+     "ai": 134
     },
     {
      "m": "2026-01",
-     "all": 2078,
-     "ai": 13
+     "all": 2081,
+     "ai": 86
     },
     {
      "m": "2026-02",
-     "all": 1172,
-     "ai": 8
+     "all": 1167,
+     "ai": 167
     },
     {
      "m": "2026-03",
      "all": 958,
-     "ai": 3
+     "ai": 174
     },
     {
      "m": "2026-04",
      "all": 1301,
-     "ai": 4
+     "ai": 306
     },
     {
      "m": "2026-05",
      "all": 1572,
-     "ai": 3
+     "ai": 426
     },
     {
      "m": "2026-06",
-     "all": 1121,
-     "ai": 1
+     "all": 1122,
+     "ai": 330
     },
     {
      "m": "2026-07",
-     "all": 1575,
-     "ai": 1
+     "all": 1574,
+     "ai": 342
     },
     {
      "m": "2026-08",
      "all": 1987,
-     "ai": 4
+     "ai": 518
     },
     {
      "m": "2026-09",
      "all": 1496,
-     "ai": 3
+     "ai": 338
     },
     {
      "m": "2026-10",
      "all": 1991,
-     "ai": 2
+     "ai": 315
     },
     {
      "m": "2026-11",
-     "all": 1616,
-     "ai": 3
+     "all": 1852,
+     "ai": 134
+    },
+    {
+     "m": "2026-12",
+     "all": 352,
+     "ai": 33
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/sst/opencode"
+   }
   },
   {
    "repo": "openai/codex",
-   "commits": 14310,
-   "ai_commits": 650,
+   "head": "6cc7213bfe77e9f5082eb0293992b523285c6512",
+   "commits": 14698,
+   "ai_commits": 364,
    "tools": {
-    "codex": 637,
+    "codex": 351,
     "claude": 10,
     "copilot": 3
    },
-   "share_2025": 6.2,
+   "share_2025": 0.4,
    "share_recent": 0.0,
-   "commits_recent": 4140,
+   "commits_recent": 4144,
+   "changes_recent": 4144,
+   "share_recent_changes": 0.0,
+   "top_author_share_of_ai_recent": null,
    "monthly": [
     {
      "m": "2025-04",
      "all": 259,
-     "ai": 25
+     "ai": 1
     },
     {
      "m": "2025-05",
      "all": 155,
-     "ai": 2
+     "ai": 0
     },
     {
      "m": "2025-06",
@@ -288,104 +323,121 @@
     {
      "m": "2025-07",
      "all": 129,
-     "ai": 5
+     "ai": 0
     },
     {
      "m": "2025-08",
      "all": 425,
-     "ai": 25
+     "ai": 0
     },
     {
      "m": "2025-09",
      "all": 394,
-     "ai": 18
+     "ai": 3
     },
     {
      "m": "2025-10",
      "all": 391,
-     "ai": 25
+     "ai": 0
     },
     {
      "m": "2025-11",
      "all": 377,
-     "ai": 44
+     "ai": 4
     },
     {
      "m": "2025-12",
      "all": 427,
-     "ai": 17
+     "ai": 3
     },
     {
      "m": "2026-01",
      "all": 642,
-     "ai": 28
+     "ai": 2
     },
     {
      "m": "2026-02",
      "all": 888,
-     "ai": 58
+     "ai": 23
     },
     {
      "m": "2026-03",
      "all": 848,
-     "ai": 146
+     "ai": 117
     },
     {
      "m": "2026-04",
      "all": 1073,
-     "ai": 149
+     "ai": 131
     },
     {
      "m": "2026-05",
      "all": 939,
-     "ai": 81
+     "ai": 70
     },
     {
      "m": "2026-06",
      "all": 930,
-     "ai": 22
+     "ai": 9
     },
     {
      "m": "2026-07",
      "all": 879,
-     "ai": 4
+     "ai": 1
     },
     {
      "m": "2026-08",
-     "all": 1262,
+     "all": 1266,
      "ai": 0
     },
     {
      "m": "2026-09",
-     "all": 1596,
-     "ai": 1
+     "all": 1617,
+     "ai": 0
     },
     {
      "m": "2026-10",
-     "all": 1282,
+     "all": 1261,
      "ai": 0
     },
     {
      "m": "2026-11",
-     "all": 1370,
+     "all": 1471,
+     "ai": 0
+    },
+    {
+     "m": "2026-12",
+     "all": 283,
      "ai": 0
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/openai/codex"
+   }
   },
   {
    "repo": "zed-industries/zed",
-   "commits": 16919,
-   "ai_commits": 178,
+   "head": "bbe809954bc3af6cd90af1c115025d1d57c03568",
+   "commits": 17068,
+   "ai_commits": 204,
    "tools": {
-    "claude": 162,
-    "ai": 2,
-    "codex": 2,
+    "claude": 163,
+    "amp": 25,
+    "copilot": 9,
     "cursor": 3,
-    "copilot": 9
+    "ai": 2,
+    "codex": 2
    },
-   "share_2025": 0.2,
-   "share_recent": 3.0,
+   "share_2025": 0.1,
+   "share_recent": 3.8,
    "commits_recent": 1287,
+   "changes_recent": 1287,
+   "share_recent_changes": 3.8,
+   "top_author_share_of_ai_recent": 10.2,
    "monthly": [
     {
      "m": "2025-01",
@@ -400,17 +452,17 @@
     {
      "m": "2025-03",
      "all": 936,
-     "ai": 1
+     "ai": 0
     },
     {
      "m": "2025-04",
      "all": 943,
-     "ai": 3
+     "ai": 0
     },
     {
      "m": "2025-05",
      "all": 913,
-     "ai": 1
+     "ai": 0
     },
     {
      "m": "2025-06",
@@ -425,7 +477,7 @@
     {
      "m": "2025-08",
      "all": 807,
-     "ai": 2
+     "ai": 1
     },
     {
      "m": "2025-09",
@@ -440,7 +492,7 @@
     {
      "m": "2025-11",
      "all": 767,
-     "ai": 3
+     "ai": 1
     },
     {
      "m": "2025-12",
@@ -450,7 +502,7 @@
     {
      "m": "2026-01",
      "all": 813,
-     "ai": 14
+     "ai": 22
     },
     {
      "m": "2026-02",
@@ -460,7 +512,7 @@
     {
      "m": "2026-03",
      "all": 941,
-     "ai": 15
+     "ai": 16
     },
     {
      "m": "2026-04",
@@ -490,32 +542,49 @@
     {
      "m": "2026-09",
      "all": 430,
-     "ai": 10
+     "ai": 16
     },
     {
      "m": "2026-10",
      "all": 460,
-     "ai": 22
+     "ai": 26
     },
     {
      "m": "2026-11",
-     "all": 373,
-     "ai": 23
+     "all": 428,
+     "ai": 30
+    },
+    {
+     "m": "2026-12",
+     "all": 94,
+     "ai": 6
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/zed-industries/zed"
+   }
   },
   {
    "repo": "block/goose",
-   "commits": 5961,
-   "ai_commits": 300,
+   "head": "fa09753f35bfbfc42686c79b2f7e59268ceb9e56",
+   "commits": 5986,
+   "ai_commits": 309,
    "tools": {
-    "claude": 225,
+    "claude": 228,
     "copilot": 68,
-    "cursor": 7
+    "cursor": 7,
+    "amp": 6
    },
    "share_2025": 1.5,
    "share_recent": 7.3,
    "commits_recent": 699,
+   "changes_recent": 699,
+   "share_recent_changes": 7.3,
+   "top_author_share_of_ai_recent": 35.3,
    "monthly": [
     {
      "m": "2025-01",
@@ -575,22 +644,22 @@
     {
      "m": "2025-12",
      "all": 167,
-     "ai": 15
+     "ai": 16
     },
     {
      "m": "2026-01",
      "all": 302,
-     "ai": 23
+     "ai": 24
     },
     {
      "m": "2026-02",
      "all": 407,
-     "ai": 37
+     "ai": 38
     },
     {
      "m": "2026-03",
      "all": 295,
-     "ai": 29
+     "ai": 30
     },
     {
      "m": "2026-04",
@@ -600,12 +669,12 @@
     {
      "m": "2026-05",
      "all": 305,
-     "ai": 15
+     "ai": 16
     },
     {
      "m": "2026-06",
      "all": 288,
-     "ai": 19
+     "ai": 20
     },
     {
      "m": "2026-07",
@@ -629,10 +698,22 @@
     },
     {
      "m": "2026-11",
-     "all": 237,
-     "ai": 18
+     "all": 245,
+     "ai": 19
+    },
+    {
+     "m": "2026-12",
+     "all": 17,
+     "ai": 2
     }
    ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/block/goose"
+   },
    "lines": {
     "total": 464004,
     "ai": 56706,
@@ -759,26 +840,31 @@
      "human": 160708,
      "ai": 10492
     }
-   ]
+   ],
+   "lines_source": "grokmap status, full clone, 2026-11-27"
   },
   {
    "repo": "charmbracelet/crush",
-   "commits": 4346,
-   "ai_commits": 213,
+   "head": "53032942c48d498a3cfd108183b2b47ed3d20092",
+   "commits": 4627,
+   "ai_commits": 189,
    "tools": {
-    "claude": 61,
     "crush": 139,
-    "codex": 3,
-    "ai": 1,
-    "copilot": 9
+    "claude": 37,
+    "copilot": 9,
+    "ai": 3,
+    "codex": 1
    },
    "share_2025": 1.2,
-   "share_recent": 5.1,
-   "commits_recent": 447,
+   "share_recent": 1.9,
+   "commits_recent": 529,
+   "changes_recent": 502,
+   "share_recent_changes": 2.0,
+   "top_author_share_of_ai_recent": 40.0,
    "monthly": [
     {
      "m": "2025-03",
-     "all": 7,
+     "all": 8,
      "ai": 0
     },
     {
@@ -788,7 +874,7 @@
     },
     {
      "m": "2025-05",
-     "all": 27,
+     "all": 60,
      "ai": 0
     },
     {
@@ -798,90 +884,102 @@
     },
     {
      "m": "2025-07",
-     "all": 600,
+     "all": 576,
      "ai": 6
     },
     {
      "m": "2025-08",
-     "all": 308,
+     "all": 300,
      "ai": 1
     },
     {
      "m": "2025-09",
-     "all": 172,
+     "all": 175,
      "ai": 9
     },
     {
      "m": "2025-10",
-     "all": 214,
+     "all": 210,
      "ai": 1
     },
     {
      "m": "2025-11",
-     "all": 126,
-     "ai": 7
+     "all": 129,
+     "ai": 8
     },
     {
      "m": "2025-12",
-     "all": 218,
-     "ai": 1
+     "all": 217,
+     "ai": 0
     },
     {
      "m": "2026-01",
-     "all": 270,
+     "all": 268,
      "ai": 6
     },
     {
      "m": "2026-02",
      "all": 227,
-     "ai": 5
+     "ai": 3
     },
     {
      "m": "2026-03",
-     "all": 175,
+     "all": 178,
      "ai": 1
     },
     {
      "m": "2026-04",
-     "all": 201,
-     "ai": 4
+     "all": 204,
+     "ai": 2
     },
     {
      "m": "2026-05",
-     "all": 255,
-     "ai": 52
+     "all": 273,
+     "ai": 49
     },
     {
      "m": "2026-06",
-     "all": 167,
+     "all": 173,
      "ai": 22
     },
     {
      "m": "2026-07",
-     "all": 308,
+     "all": 289,
      "ai": 69
     },
     {
      "m": "2026-08",
-     "all": 116,
-     "ai": 8
+     "all": 117,
+     "ai": 7
     },
     {
      "m": "2026-09",
-     "all": 179,
+     "all": 203,
      "ai": 2
     },
     {
      "m": "2026-10",
-     "all": 152,
-     "ai": 13
+     "all": 209,
+     "ai": 1
     },
     {
      "m": "2026-11",
-     "all": 252,
-     "ai": 7
+     "all": 404,
+     "ai": 1
+    },
+    {
+     "m": "2026-12",
+     "all": 35,
+     "ai": 1
     }
    ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/charmbracelet/crush"
+   },
    "lines": {
     "total": 176595,
     "ai": 25748,
@@ -1000,21 +1098,26 @@
      "human": 37870,
      "ai": 3078
     }
-   ]
+   ],
+   "lines_source": "grokmap status, full clone, 2026-11-27"
   },
   {
    "repo": "vercel/ai",
-   "commits": 7456,
-   "ai_commits": 280,
+   "head": "2eb4c4c3130ce0fc92a7d3abc11f4126b20fe817",
+   "commits": 7550,
+   "ai_commits": 285,
    "tools": {
-    "claude": 220,
-    "codex": 1,
+    "claude": 225,
     "cursor": 47,
-    "copilot": 12
+    "copilot": 12,
+    "codex": 1
    },
    "share_2025": 0.3,
    "share_recent": 2.7,
    "commits_recent": 1605,
+   "changes_recent": 1605,
+   "share_recent_changes": 2.7,
+   "top_author_share_of_ai_recent": 39.5,
    "monthly": [
     {
      "m": "2025-01",
@@ -1128,26 +1231,47 @@
     },
     {
      "m": "2026-11",
-     "all": 476,
-     "ai": 12
+     "all": 511,
+     "ai": 16
+    },
+    {
+     "m": "2026-12",
+     "all": 59,
+     "ai": 1
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/vercel/ai"
+   }
   },
   {
    "repo": "astral-sh/ruff",
-   "commits": 9559,
-   "ai_commits": 130,
+   "head": "949a811759c433a1a1a9e80052eec53614e604b5",
+   "commits": 9820,
+   "ai_commits": 82,
    "tools": {
-    "codex": 59,
-    "claude": 71
+    "claude": 72,
+    "codex": 10
    },
    "share_2025": 0.1,
-   "share_recent": 0.9,
-   "commits_recent": 1383,
+   "share_recent": 0.4,
+   "commits_recent": 1361,
+   "changes_recent": 1361,
+   "share_recent_changes": 0.4,
+   "top_author_share_of_ai_recent": 50.0,
    "monthly": [
     {
+     "m": "2024-12",
+     "all": 3,
+     "ai": 0
+    },
+    {
      "m": "2025-01",
-     "all": 401,
+     "all": 398,
      "ai": 0
     },
     {
@@ -1157,62 +1281,62 @@
     },
     {
      "m": "2025-03",
-     "all": 345,
+     "all": 349,
      "ai": 0
     },
     {
      "m": "2025-04",
-     "all": 438,
+     "all": 435,
      "ai": 0
     },
     {
      "m": "2025-05",
-     "all": 430,
+     "all": 429,
      "ai": 0
     },
     {
      "m": "2025-06",
-     "all": 386,
+     "all": 387,
      "ai": 0
     },
     {
      "m": "2025-07",
-     "all": 397,
+     "all": 396,
      "ai": 0
     },
     {
      "m": "2025-08",
-     "all": 339,
-     "ai": 1
+     "all": 344,
+     "ai": 0
     },
     {
      "m": "2025-09",
-     "all": 327,
+     "all": 323,
      "ai": 0
     },
     {
      "m": "2025-10",
-     "all": 322,
+     "all": 323,
      "ai": 1
     },
     {
      "m": "2025-11",
-     "all": 349,
+     "all": 351,
      "ai": 2
     },
     {
      "m": "2025-12",
-     "all": 435,
+     "all": 432,
      "ai": 2
     },
     {
      "m": "2026-01",
-     "all": 451,
+     "all": 479,
      "ai": 14
     },
     {
      "m": "2026-02",
-     "all": 442,
+     "all": 413,
      "ai": 19
     },
     {
@@ -1232,48 +1356,64 @@
     },
     {
      "m": "2026-06",
-     "all": 553,
-     "ai": 4
+     "all": 554,
+     "ai": 2
     },
     {
      "m": "2026-07",
-     "all": 542,
-     "ai": 8
+     "all": 563,
+     "ai": 4
     },
     {
      "m": "2026-08",
-     "all": 510,
-     "ai": 5
+     "all": 488,
+     "ai": 4
     },
     {
      "m": "2026-09",
-     "all": 447,
+     "all": 464,
      "ai": 1
     },
     {
      "m": "2026-10",
-     "all": 426,
-     "ai": 6
+     "all": 409,
+     "ai": 1
     },
     {
      "m": "2026-11",
-     "all": 633,
-     "ai": 38
+     "all": 720,
+     "ai": 3
+    },
+    {
+     "m": "2026-12",
+     "all": 174,
+     "ai": 0
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/astral-sh/ruff"
+   }
   },
   {
    "repo": "astral-sh/uv",
-   "commits": 6182,
-   "ai_commits": 246,
+   "head": "dfaf065da328171e8e5ce1d5847572f2fefcc648",
+   "commits": 6254,
+   "ai_commits": 163,
    "tools": {
-    "codex": 96,
     "claude": 147,
+    "codex": 13,
     "copilot": 3
    },
    "share_2025": 0.3,
-   "share_recent": 4.2,
+   "share_recent": 0.5,
    "commits_recent": 1323,
+   "changes_recent": 1323,
+   "share_recent_changes": 0.5,
+   "top_author_share_of_ai_recent": 42.9,
    "monthly": [
     {
      "m": "2025-01",
@@ -1297,27 +1437,27 @@
     },
     {
      "m": "2025-05",
-     "all": 167,
+     "all": 168,
      "ai": 0
     },
     {
      "m": "2025-06",
-     "all": 241,
+     "all": 244,
      "ai": 0
     },
     {
      "m": "2025-07",
-     "all": 270,
+     "all": 266,
      "ai": 2
     },
     {
      "m": "2025-08",
-     "all": 254,
+     "all": 271,
      "ai": 0
     },
     {
      "m": "2025-09",
-     "all": 213,
+     "all": 196,
      "ai": 0
     },
     {
@@ -1337,13 +1477,13 @@
     },
     {
      "m": "2026-01",
-     "all": 274,
-     "ai": 70
+     "all": 285,
+     "ai": 72
     },
     {
      "m": "2026-02",
-     "all": 214,
-     "ai": 18
+     "all": 203,
+     "ai": 16
     },
     {
      "m": "2026-03",
@@ -1363,34 +1503,46 @@
     {
      "m": "2026-06",
      "all": 255,
-     "ai": 5
+     "ai": 1
     },
     {
      "m": "2026-07",
      "all": 505,
-     "ai": 31
+     "ai": 5
     },
     {
      "m": "2026-08",
      "all": 317,
-     "ai": 10
+     "ai": 4
     },
     {
      "m": "2026-09",
-     "all": 419,
-     "ai": 4
+     "all": 422,
+     "ai": 0
     },
     {
      "m": "2026-10",
-     "all": 587,
-     "ai": 42
+     "all": 584,
+     "ai": 3
     },
     {
      "m": "2026-11",
-     "all": 162,
-     "ai": 4
+     "all": 174,
+     "ai": 0
+    },
+    {
+     "m": "2026-12",
+     "all": 60,
+     "ai": 0
     }
    ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/astral-sh/uv"
+   },
    "lines": {
     "total": 461430,
     "ai": 21128,
@@ -1517,21 +1669,26 @@
      "human": 25365,
      "ai": 1088
     }
-   ]
+   ],
+   "lines_source": "grokmap status, full clone, 2026-11-27"
   },
   {
    "repo": "denoland/deno",
-   "commits": 4461,
+   "head": "2353841199ecc07fd8683da5b1619560ff04b1ac",
+   "commits": 4479,
    "ai_commits": 431,
    "tools": {
     "claude": 412,
+    "copilot": 14,
     "cursor": 3,
-    "codex": 2,
-    "copilot": 14
+    "codex": 2
    },
    "share_2025": 0.5,
    "share_recent": 0.0,
    "commits_recent": 209,
+   "changes_recent": 209,
+   "share_recent_changes": 0.0,
+   "top_author_share_of_ai_recent": null,
    "monthly": [
     {
      "m": "2025-01",
@@ -1645,29 +1802,50 @@
     },
     {
      "m": "2026-11",
-     "all": 5,
+     "all": 15,
+     "ai": 0
+    },
+    {
+     "m": "2026-12",
+     "all": 8,
      "ai": 0
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/denoland/deno"
+   }
   },
   {
    "repo": "modelcontextprotocol/servers",
-   "commits": 2439,
-   "ai_commits": 828,
+   "head": "b502fd9fc711de7285977396db3b8a732d1c9f64",
+   "commits": 2504,
+   "ai_commits": 876,
    "tools": {
-    "claude": 822,
+    "claude": 870,
     "copilot": 4,
     "cursor": 1,
     "gemini": 1
    },
-   "share_2025": 4.3,
-   "share_recent": 94.2,
-   "commits_recent": 657,
+   "share_2025": 3.4,
+   "share_recent": 94.6,
+   "commits_recent": 650,
+   "changes_recent": 37,
+   "share_recent_changes": 40.5,
+   "top_author_share_of_ai_recent": 98.4,
    "monthly": [
     {
+     "m": "2024-12",
+     "all": 40,
+     "ai": 0
+    },
+    {
      "m": "2025-01",
-     "all": 155,
-     "ai": 1
+     "all": 116,
+     "ai": 0
     },
     {
      "m": "2025-02",
@@ -1676,38 +1854,38 @@
     },
     {
      "m": "2025-03",
-     "all": 341,
+     "all": 343,
      "ai": 0
     },
     {
      "m": "2025-04",
-     "all": 177,
+     "all": 178,
      "ai": 2
     },
     {
      "m": "2025-05",
-     "all": 126,
+     "all": 123,
      "ai": 1
     },
     {
      "m": "2025-06",
-     "all": 91,
+     "all": 99,
      "ai": 0
     },
     {
      "m": "2025-07",
-     "all": 106,
+     "all": 97,
      "ai": 2
     },
     {
      "m": "2025-08",
      "all": 146,
-     "ai": 37
+     "ai": 24
     },
     {
      "m": "2025-09",
      "all": 107,
-     "ai": 4
+     "ai": 3
     },
     {
      "m": "2025-10",
@@ -1726,13 +1904,13 @@
     },
     {
      "m": "2026-01",
-     "all": 30,
-     "ai": 9
+     "all": 36,
+     "ai": 12
     },
     {
      "m": "2026-02",
-     "all": 18,
-     "ai": 11
+     "all": 15,
+     "ai": 8
     },
     {
      "m": "2026-03",
@@ -1746,13 +1924,13 @@
     },
     {
      "m": "2026-05",
-     "all": 9,
-     "ai": 0
+     "all": 10,
+     "ai": 1
     },
     {
      "m": "2026-06",
-     "all": 7,
-     "ai": 5
+     "all": 10,
+     "ai": 8
     },
     {
      "m": "2026-07",
@@ -1766,20 +1944,27 @@
     },
     {
      "m": "2026-09",
-     "all": 76,
-     "ai": 63
+     "all": 85,
+     "ai": 65
     },
     {
      "m": "2026-10",
-     "all": 565,
-     "ai": 549
+     "all": 549,
+     "ai": 543
     },
     {
      "m": "2026-11",
-     "all": 109,
-     "ai": 101
+     "all": 174,
+     "ai": 164
     }
    ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/modelcontextprotocol/servers"
+   },
    "lines": {
     "total": 84981,
     "ai": 78635,
@@ -1908,48 +2093,53 @@
      "human": 219,
      "ai": 17017
     }
-   ]
+   ],
+   "lines_source": "grokmap status, full clone, 2026-11-27"
   },
   {
    "repo": "anthropics/claude-agent-sdk-python",
-   "commits": 975,
-   "ai_commits": 301,
+   "head": "7ec97ffffef9e4815551571145ba2618e5cf642d",
+   "commits": 982,
+   "ai_commits": 297,
    "tools": {
-    "claude": 301
+    "claude": 297
    },
-   "share_2025": 47.3,
-   "share_recent": 21.6,
+   "share_2025": 44.4,
+   "share_recent": 22.1,
    "commits_recent": 208,
+   "changes_recent": 208,
+   "share_recent_changes": 22.1,
+   "top_author_share_of_ai_recent": 73.9,
    "monthly": [
     {
      "m": "2025-06",
-     "all": 18,
+     "all": 19,
      "ai": 6
     },
     {
      "m": "2025-07",
-     "all": 41,
+     "all": 40,
      "ai": 9
     },
     {
      "m": "2025-08",
      "all": 16,
-     "ai": 5
+     "ai": 3
     },
     {
      "m": "2025-09",
      "all": 35,
-     "ai": 21
+     "ai": 20
     },
     {
      "m": "2025-10",
      "all": 32,
-     "ai": 25
+     "ai": 23
     },
     {
      "m": "2025-11",
      "all": 25,
-     "ai": 13
+     "ai": 12
     },
     {
      "m": "2025-12",
@@ -1959,7 +2149,7 @@
     {
      "m": "2026-01",
      "all": 48,
-     "ai": 19
+     "ai": 18
     },
     {
      "m": "2026-02",
@@ -1984,7 +2174,7 @@
     {
      "m": "2026-06",
      "all": 80,
-     "ai": 26
+     "ai": 25
     },
     {
      "m": "2026-07",
@@ -2004,14 +2194,26 @@
     {
      "m": "2026-10",
      "all": 63,
-     "ai": 6
+     "ai": 7
     },
     {
      "m": "2026-11",
-     "all": 39,
-     "ai": 4
+     "all": 40,
+     "ai": 5
+    },
+    {
+     "m": "2026-12",
+     "all": 6,
+     "ai": 2
     }
    ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/anthropics/claude-agent-sdk-python"
+   },
    "lines": {
     "total": 42259,
     "ai": 11406,
@@ -2111,40 +2313,45 @@
      "human": 1193,
      "ai": 676
     }
-   ]
+   ],
+   "lines_source": "grokmap status, full clone, 2026-11-27"
   },
   {
    "repo": "github/github-mcp-server",
-   "commits": 1227,
-   "ai_commits": 380,
+   "head": "0f01201313c2858dd127010aa04262747054463c",
+   "commits": 1240,
+   "ai_commits": 384,
    "tools": {
-    "copilot": 369,
+    "copilot": 373,
     "claude": 9,
     "codex": 1,
     "cursor": 1
    },
-   "share_2025": 14.3,
-   "share_recent": 69.3,
-   "commits_recent": 176,
+   "share_2025": 14.8,
+   "share_recent": 69.9,
+   "commits_recent": 173,
+   "changes_recent": 173,
+   "share_recent_changes": 69.9,
+   "top_author_share_of_ai_recent": 38.0,
    "monthly": [
     {
      "m": "2025-03",
-     "all": 57,
+     "all": 58,
      "ai": 3
     },
     {
      "m": "2025-04",
-     "all": 117,
+     "all": 119,
      "ai": 6
     },
     {
      "m": "2025-05",
-     "all": 36,
+     "all": 34,
      "ai": 2
     },
     {
      "m": "2025-06",
-     "all": 72,
+     "all": 71,
      "ai": 4
     },
     {
@@ -2154,8 +2361,8 @@
     },
     {
      "m": "2025-08",
-     "all": 30,
-     "ai": 6
+     "all": 32,
+     "ai": 7
     },
     {
      "m": "2025-09",
@@ -2164,7 +2371,7 @@
     },
     {
      "m": "2025-10",
-     "all": 41,
+     "all": 42,
      "ai": 3
     },
     {
@@ -2174,48 +2381,48 @@
     },
     {
      "m": "2025-12",
-     "all": 78,
-     "ai": 29
+     "all": 83,
+     "ai": 32
     },
     {
      "m": "2026-01",
-     "all": 126,
-     "ai": 27
+     "all": 118,
+     "ai": 23
     },
     {
      "m": "2026-02",
-     "all": 67,
-     "ai": 16
+     "all": 73,
+     "ai": 17
     },
     {
      "m": "2026-03",
-     "all": 23,
-     "ai": 8
+     "all": 29,
+     "ai": 9
     },
     {
      "m": "2026-04",
-     "all": 35,
-     "ai": 15
+     "all": 31,
+     "ai": 14
     },
     {
      "m": "2026-05",
-     "all": 108,
-     "ai": 46
+     "all": 100,
+     "ai": 45
     },
     {
      "m": "2026-06",
-     "all": 45,
-     "ai": 21
+     "all": 46,
+     "ai": 22
     },
     {
      "m": "2026-07",
-     "all": 58,
+     "all": 60,
      "ai": 28
     },
     {
      "m": "2026-08",
-     "all": 103,
-     "ai": 71
+     "all": 100,
+     "ai": 70
     },
     {
      "m": "2026-09",
@@ -2229,10 +2436,22 @@
     },
     {
      "m": "2026-11",
-     "all": 35,
+     "all": 36,
      "ai": 18
+    },
+    {
+     "m": "2026-12",
+     "all": 12,
+     "ai": 4
     }
    ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/github/github-mcp-server"
+   },
    "lines": {
     "total": 130284,
     "ai": 91156,
@@ -2350,55 +2569,70 @@
      "human": 315,
      "ai": 20471
     }
-   ]
+   ],
+   "lines_source": "grokmap status, full clone, 2026-11-27"
   },
   {
    "repo": "microsoft/vscode",
-   "commits": 38459,
-   "ai_commits": 11855,
+   "head": "577310d568e76507e402db858f4c3adb10035960",
+   "commits": 39035,
+   "ai_commits": 12396,
    "tools": {
-    "copilot": 11770,
+    "copilot": 12311,
     "claude": 78,
-    "codex": 1,
-    "cursor": 6
+    "cursor": 6,
+    "codex": 1
    },
    "share_2025": 4.9,
-   "share_recent": 74.1,
-   "commits_recent": 6939,
+   "share_recent": 74.2,
+   "commits_recent": 6958,
+   "changes_recent": 5837,
+   "share_recent_changes": 73.1,
+   "top_author_share_of_ai_recent": 8.4,
    "monthly": [
     {
+     "m": "2024-11",
+     "all": 1,
+     "ai": 0
+    },
+    {
+     "m": "2024-12",
+     "all": 2,
+     "ai": 0
+    },
+    {
      "m": "2025-01",
-     "all": 739,
+     "all": 736,
      "ai": 0
     },
     {
      "m": "2025-02",
-     "all": 1121,
+     "all": 1143,
      "ai": 0
     },
     {
      "m": "2025-03",
-     "all": 1131,
+     "all": 1143,
      "ai": 0
     },
     {
      "m": "2025-04",
-     "all": 1087,
+     "all": 1064,
      "ai": 0
     },
     {
      "m": "2025-05",
-     "all": 813,
+     "all": 804,
      "ai": 3
     },
     {
      "m": "2025-06",
-     "all": 844,
+     "all": 843,
      "ai": 65
     },
     {
      "m": "2025-07",
-     "all": 1337,
+     "all": 1336,
      "ai": 58
     },
     {
@@ -2408,22 +2642,22 @@
     },
     {
      "m": "2025-09",
-     "all": 1039,
+     "all": 1040,
      "ai": 62
     },
     {
      "m": "2025-10",
-     "all": 1721,
+     "all": 1723,
      "ai": 136
     },
     {
      "m": "2025-11",
-     "all": 1716,
+     "all": 1715,
      "ai": 190
     },
     {
      "m": "2025-12",
-     "all": 1229,
+     "all": 1228,
      "ai": 104
     },
     {
@@ -2433,70 +2667,86 @@
     },
     {
      "m": "2026-02",
-     "all": 2408,
-     "ai": 298
+     "all": 2431,
+     "ai": 296
     },
     {
      "m": "2026-03",
-     "all": 2733,
+     "all": 2712,
      "ai": 550
     },
     {
      "m": "2026-04",
-     "all": 2277,
+     "all": 2276,
      "ai": 710
     },
     {
      "m": "2026-05",
-     "all": 1748,
-     "ai": 463
+     "all": 1763,
+     "ai": 465
     },
     {
      "m": "2026-06",
-     "all": 1754,
-     "ai": 698
+     "all": 1742,
+     "ai": 697
     },
     {
      "m": "2026-07",
-     "all": 1716,
-     "ai": 876
+     "all": 1714,
+     "ai": 875
     },
     {
      "m": "2026-08",
-     "all": 1900,
-     "ai": 1207
+     "all": 1899,
+     "ai": 1211
     },
     {
      "m": "2026-09",
-     "all": 2153,
-     "ai": 1542
+     "all": 2157,
+     "ai": 1541
     },
     {
      "m": "2026-10",
-     "all": 2886,
-     "ai": 2391
+     "all": 2902,
+     "ai": 2414
     },
     {
      "m": "2026-11",
-     "all": 2426,
-     "ai": 2175
+     "all": 2681,
+     "ai": 2415
+    },
+    {
+     "m": "2026-12",
+     "all": 299,
+     "ai": 277
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/microsoft/vscode"
+   }
   },
   {
    "repo": "huggingface/transformers",
-   "commits": 7411,
-   "ai_commits": 429,
+   "head": "3a6f3b3fbbbf43be4052c3729a08b187cdf808b7",
+   "commits": 7559,
+   "ai_commits": 457,
    "tools": {
-    "claude": 407,
+    "claude": 440,
     "cursor": 9,
-    "codex": 6,
-    "copilot": 6,
+    "copilot": 5,
+    "codex": 2,
     "gemini": 1
    },
    "share_2025": 0.2,
-   "share_recent": 20.2,
+   "share_recent": 20.0,
    "commits_recent": 1038,
+   "changes_recent": 1038,
+   "share_recent_changes": 20.0,
+   "top_author_share_of_ai_recent": 44.2,
    "monthly": [
     {
      "m": "2025-01",
@@ -2525,7 +2775,7 @@
     },
     {
      "m": "2025-06",
-     "all": 325,
+     "all": 326,
      "ai": 0
     },
     {
@@ -2536,7 +2786,7 @@
     {
      "m": "2025-08",
      "all": 394,
-     "ai": 3
+     "ai": 2
     },
     {
      "m": "2025-09",
@@ -2545,7 +2795,7 @@
     },
     {
      "m": "2025-10",
-     "all": 369,
+     "all": 368,
      "ai": 0
     },
     {
@@ -2561,7 +2811,7 @@
     {
      "m": "2026-01",
      "all": 284,
-     "ai": 3
+     "ai": 2
     },
     {
      "m": "2026-02",
@@ -2576,7 +2826,7 @@
     {
      "m": "2026-04",
      "all": 267,
-     "ai": 12
+     "ai": 11
     },
     {
      "m": "2026-05",
@@ -2596,12 +2846,12 @@
     {
      "m": "2026-08",
      "all": 277,
-     "ai": 62
+     "ai": 61
     },
     {
      "m": "2026-09",
      "all": 341,
-     "ai": 65
+     "ai": 64
     },
     {
      "m": "2026-10",
@@ -2610,22 +2860,38 @@
     },
     {
      "m": "2026-11",
-     "all": 493,
-     "ai": 123
+     "all": 546,
+     "ai": 134
+    },
+    {
+     "m": "2026-12",
+     "all": 95,
+     "ai": 22
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/huggingface/transformers"
+   }
   },
   {
    "repo": "langchain-ai/langchain",
-   "commits": 4958,
-   "ai_commits": 58,
+   "head": "1f68b80326df6055d68b3f27a8b3720ff3058b7b",
+   "commits": 4999,
+   "ai_commits": 56,
    "tools": {
-    "claude": 31,
-    "copilot": 27
+    "claude": 30,
+    "copilot": 26
    },
    "share_2025": 1.0,
    "share_recent": 0.8,
    "commits_recent": 609,
+   "changes_recent": 609,
+   "share_recent_changes": 0.8,
+   "top_author_share_of_ai_recent": 20.0,
    "monthly": [
     {
      "m": "2025-01",
@@ -2695,7 +2961,7 @@
     {
      "m": "2026-02",
      "all": 200,
-     "ai": 3
+     "ai": 2
     },
     {
      "m": "2026-03",
@@ -2705,7 +2971,7 @@
     {
      "m": "2026-04",
      "all": 201,
-     "ai": 3
+     "ai": 2
     },
     {
      "m": "2026-05",
@@ -2739,23 +3005,39 @@
     },
     {
      "m": "2026-11",
-     "all": 187,
+     "all": 193,
      "ai": 10
+    },
+    {
+     "m": "2026-12",
+     "all": 35,
+     "ai": 0
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/langchain-ai/langchain"
+   }
   },
   {
    "repo": "excalidraw/excalidraw",
-   "commits": 548,
-   "ai_commits": 14,
+   "head": "4372494df0805507ec302026cdc69ae76b9304dc",
+   "commits": 560,
+   "ai_commits": 15,
    "tools": {
-    "claude": 11,
-    "cursor": 1,
-    "copilot": 2
+    "claude": 12,
+    "copilot": 2,
+    "cursor": 1
    },
    "share_2025": 0.0,
    "share_recent": 9.9,
    "commits_recent": 91,
+   "changes_recent": 91,
+   "share_recent_changes": 9.9,
+   "top_author_share_of_ai_recent": 55.6,
    "monthly": [
     {
      "m": "2025-01",
@@ -2869,25 +3151,41 @@
     },
     {
      "m": "2026-11",
-     "all": 25,
+     "all": 29,
      "ai": 0
+    },
+    {
+     "m": "2026-12",
+     "all": 8,
+     "ai": 1
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/excalidraw/excalidraw"
+   }
   },
   {
    "repo": "supabase/supabase",
-   "commits": 10246,
-   "ai_commits": 740,
+   "head": "9a27a1542c690287bc31d00e608e6609fc1a120a",
+   "commits": 10463,
+   "ai_commits": 758,
    "tools": {
-    "claude": 631,
+    "claude": 651,
     "cursor": 55,
-    "copilot": 52,
+    "copilot": 50,
     "codex": 1,
     "ai": 1
    },
    "share_2025": 0.6,
    "share_recent": 16.8,
    "commits_recent": 1857,
+   "changes_recent": 1857,
+   "share_recent_changes": 16.8,
+   "top_author_share_of_ai_recent": 19.9,
    "monthly": [
     {
      "m": "2025-01",
@@ -2967,7 +3265,7 @@
     {
      "m": "2026-04",
      "all": 573,
-     "ai": 58
+     "ai": 55
     },
     {
      "m": "2026-05",
@@ -3001,10 +3299,27 @@
     },
     {
      "m": "2026-11",
-     "all": 725,
-     "ai": 111
+     "all": 795,
+     "ai": 121
+    },
+    {
+     "m": "2026-12",
+     "all": 147,
+     "ai": 10
     }
-   ]
+   ],
+   "method": {
+    "commits": "git log --no-merges --since=2025-01-01 HEAD",
+    "changes": "git log --first-parent --since=2025-01-01 HEAD; a merge counts as AI if any commit in git log --no-merges <merge>^1..<merge>^2 is",
+    "dates": "author date (%at), UTC; recent = 2026-08-01 to 2026-11-01 (end exclusive)",
+    "detector": "grokmap 0.7.4 at 21d22639884b28c9e53db58c6a1cde5e4482937a",
+    "clone": "git clone --bare --filter=tree:0 --single-branch https://github.com/supabase/supabase"
+   }
   }
+ ],
+ "detector_commit": "21d22639884b28c9e53db58c6a1cde5e4482937a",
+ "recent": [
+  "2026-08-01",
+  "2026-11-01"
  ]
 }

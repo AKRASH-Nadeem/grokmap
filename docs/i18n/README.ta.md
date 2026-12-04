@@ -81,6 +81,8 @@ Python 3.11+ மற்றும் git மட்டும் போதும்.
 /plugin install grokmap --marketplace Aadithya-kl/grokmap
 ```
 
+(அல்லது `/plugin marketplace add Aadithya-kl/grokmap`, பிறகு `/plugin install grokmap@grokmap`). செருகுநிரல் MCP சேவையகத்தை `uvx` மூலம் இயக்குவதால் [uv](https://docs.astral.sh/uv/) தேவை.
+
 **`SKILL.md` கோப்புகளைப் படிக்கும் எந்த ஏஜென்ட்டும்** (Codex, Cursor, Gemini CLI, OpenCode…):
 
 ```bash

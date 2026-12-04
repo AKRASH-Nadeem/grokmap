@@ -112,3 +112,26 @@ def test_ci_reads_the_base_branchs_config_and_ledger(mixed_repo, tmp_path, capsy
     md = capsys.readouterr().out
     assert "Self-reported in this PR" in md and "`me@x.io`" in md
     assert main([*flags, "-C", str(repo.root), "check", "--max-debt", "10"]) == 1
+
+
+def test_trend_counts_commits_and_merged_changes(repo, capsys):
+    import json
+
+    from grokmap.cli import main
+
+    repo.write("a.py", "x = 1\n")
+    repo.commit("human base")
+    repo.git("checkout", "-q", "-b", "agent")
+    for i in range(3):
+        repo.write(f"f{i}.py", f"y = {i}\n")
+        repo.commit(f"agent {i}" + CLAUDE_TRAILER)
+    repo.git("checkout", "-q", "main")
+    repo.git("merge", "-q", "--no-ff", "agent", "-m", "merge the agent branch")
+    root = str(repo.root)
+    assert main(["-C", root, "trend", "--commits", "--json"]) == 0
+    s = json.loads(capsys.readouterr().out)["summary"]
+    assert (s["ai"], s["human"]) == (3, 1)  # every non-merge commit
+    assert main(["-C", root, "trend", "--commits", "--first-parent", "--json"]) == 0
+    s = json.loads(capsys.readouterr().out)["summary"]
+    assert (s["ai"], s["human"]) == (1, 1)  # the base commit, and the merge standing for the whole agent branch
+    assert main(["-C", root, "trend", "--first-parent"]) == 2

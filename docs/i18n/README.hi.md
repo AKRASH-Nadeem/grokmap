@@ -81,6 +81,8 @@ uvx grokmap status          # no install
 /plugin install grokmap --marketplace Aadithya-kl/grokmap
 ```
 
+(या `/plugin marketplace add Aadithya-kl/grokmap`, फिर `/plugin install grokmap@grokmap`)। प्लगइन MCP सर्वर को `uvx` से चलाता है, इसलिए इसके लिए [uv](https://docs.astral.sh/uv/) चाहिए।
+
 **कोई भी एजेंट जो `SKILL.md` फ़ाइलें पढ़ता है** (Codex, Cursor, Gemini CLI, OpenCode…):
 
 ```bash

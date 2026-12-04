@@ -38,13 +38,12 @@
 
 <article style="max-width:960px">
 <h1>How much of popular open-source code is AI-written?</h1>
-<div class="meta">A study of {{N}} well-known repositories · {{GENERATED}} · measured with Grok-map {{VERSION}}</div>
+<div class="meta">A study of {{N}} well-known repositories · {{GENERATED}} · measured with Grok-map {{VERSION}} (commit <code>{{DETECTOR}}</code>)</div>
 
 <div class="tldr"><strong>Key findings</strong>
 <ul class="findings">
-  <li>In <strong>{{MAJORITY}} of {{N}}</strong> projects, most commits from August to October 2026 were co-authored by an AI coding agent: {{MAJORITY_LIST}}.</li>
+  <li>In <strong>{{MAJORITY}} of {{N}}</strong> projects, most commits from August to October 2026 carry an AI coding agent's marker: {{MAJORITY_LIST}}. {{SKEWED}}</li>
   <li><strong>{{RISING}} of {{N}}</strong> projects mark a larger share of their commits as AI co-authored now than in 2025.</li>
-  <li>Across GitHub, more than <strong>{{TRAILER}}</strong> public commits carry a <code>Co-Authored-By: Claude</code> trailer alone.</li>
   <li>The visible numbers depend heavily on each project's commit conventions. Several projects that certainly use AI tools show near zero, because their commits don't carry agent markers. Read these as a lower bound.</li>
 </ul></div>
 
@@ -53,7 +52,7 @@
 {{DUMBBELL}}
 
 <h2>How much of the current code came from AI co-authored commits</h2>
-<p>For seven projects we cloned full history and ran <code>grokmap status</code>, which uses <code>git blame</code> to attribute every meaningful line at HEAD to the commit that last changed it. Bars show the share of current lines whose last change came from an AI co-authored commit, split by agent.</p>
+<p>For seven projects we cloned full history and ran <code>grokmap status</code>, which uses <code>git blame</code> to attribute every meaningful line at HEAD to the commit that last changed it. Bars show the share of current lines whose last change came from an AI co-authored commit, split by agent. These line shares come from an earlier run (2026-11-27, Grok-map 0.2.0 detection) and were not recomputed with the stricter identity matching used for the commit shares.</p>
 {{LINEBARS}}
 
 <h2>All repositories</h2>
@@ -74,14 +73,21 @@
   <li><strong>Co-authored is not the same as written.</strong> A trailer says an agent took part in a commit, not how many of its lines the agent produced. In squash-merged pull requests, a single accepted Copilot review suggestion can add a <code>Co-authored-by: Copilot</code> line to a commit that is otherwise human work, and blame then attributes the whole commit to the agent. One example: a large "v1.0" squash merge in goose credits a dozen people plus Copilot.</li>
   <li><strong>Absence of markers is not absence of AI.</strong> Projects that squash commits with edited messages, or whose agents don't add trailers, show low numbers regardless of actual use. Drops (for example openai/codex and oven-sh/bun) most likely reflect changed commit conventions, not less AI use.</li>
   <li><strong>Conventions vary by tool.</strong> Copilot-heavy projects like VS Code add a co-author line whenever agent edits are included in a commit, which is more systematic than most other workflows. Comparisons across projects say as much about conventions as about AI use.</li>
+  <li><strong>Commit counts are dominated by repositories that merge without squashing.</strong> One person's long branch merged with all its commits counts every commit, so the per-commit share can say more about one workflow than about a project. The per-change column counts each merged change once.</li>
+  <li><strong>Shares are lower bounds of self-declared markers.</strong> They count only commits whose trailers or author identity say an agent took part, and co-authors are matched on an agent's own identity (its noreply email or bot account), never on a first name.</li>
   <li><strong>Snapshot.</strong> Data collected on {{GENERATED}}. Numbers will change; the method is reproducible below.</li>
 </ul>
 
 <h2>Reproduce it</h2>
-<pre><code>pipx install grokmap
+<pre><code>git clone https://github.com/Aadithya-kl/grokmap && cd grokmap
+python scripts/collect_study.py --repo modelcontextprotocol/servers --dry-run   # the commit shares on this page
+
+# or with the released tool, in any repository:
+pipx install grokmap
 git clone https://github.com/modelcontextprotocol/servers && cd servers
-grokmap status            # share of current lines from AI co-authored commits
-grokmap trend --by month  # AI vs human lines added per month, by agent</code></pre>
+grokmap trend --commits --by month                  # AI-marked commits per month, by agent
+grokmap trend --commits --first-parent --by month   # the same, one entry per merged change
+grokmap status                                      # share of current lines last changed by such commits</code></pre>
 <p>The raw numbers behind this page are in <a href="data.json">data.json</a>. If you maintain one of these projects and think a number is misleading, please <a href="https://github.com/Aadithya-kl/grokmap/issues/new">open an issue</a> and it will be corrected.</p>
 </article>
 

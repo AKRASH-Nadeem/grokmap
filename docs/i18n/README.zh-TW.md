@@ -81,6 +81,8 @@ uvx grokmap status          # no install
 /plugin install grokmap --marketplace Aadithya-kl/grokmap
 ```
 
+(或先執行 `/plugin marketplace add Aadithya-kl/grokmap`,再執行 `/plugin install grokmap@grokmap`)。外掛用 `uvx` 啟動 MCP 伺服器,因此需要 [uv](https://docs.astral.sh/uv/)。
+
 **任何讀取 `SKILL.md` 的代理**（Codex、Cursor、Gemini CLI、OpenCode……）：
 
 ```bash

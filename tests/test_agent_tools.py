@@ -183,3 +183,20 @@ def test_the_plugin_ships_the_current_skill_and_pins_its_server():
             assert copy.read_bytes() == f.read_bytes(), f"plugins/grokmap/skills is out of date: copy {f} again"
     args = json.loads((plugin / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"]["grokmap"]["args"]
     assert args == [f"grokmap-mcp@{grokmap.__version__}"]
+
+
+def test_docs_name_the_versions_the_code_needs():
+    import re
+    from pathlib import Path
+
+    import grokmap
+
+    root = Path(__file__).resolve().parent.parent
+    model = root / "editors/vscode/src/panelModel.ts"
+    if not model.exists():
+        pytest.skip("not a full checkout")
+    min_cli = re.search(r'MIN_CLI = "([^"]+)"', model.read_text(encoding="utf-8")).group(1)
+    readme = (root / "editors/vscode/README.md").read_text(encoding="utf-8")
+    assert f"version {min_cli} or later" in readme
+    site = (root / "site/index.html").read_text(encoding="utf-8")
+    assert f'"softwareVersion": "{grokmap.__version__}"' in site

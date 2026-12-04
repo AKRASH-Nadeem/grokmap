@@ -307,3 +307,14 @@ def test_trend_cache_is_incremental_and_survives_rewrites(repo):
     assert json.loads(trend._cache_file(repo.root).read_text())["head"] == repo.git("rev-parse", "HEAD").strip()
     repo.git("reset", "-q", "--hard", "HEAD~1")
     assert sum(b.ai for b in _trend(repo.root)[1]) == 1  # rewound: the cache is rebuilt
+
+
+def test_people_can_be_shown_as_pseudonyms(mixed_repo, capsys):
+    root = mixed_repo.root
+    main(["-C", str(root), "mark", "src/ai.py", "--score", "1", "--who", "priya@example.com"])
+    (root / ".grokmap.toml").write_text('[grokmap]\npeople = "pseudonymous"\n')
+    capsys.readouterr()
+    assert main(["-C", str(root), "status", "--json"]) == 0
+    people = json.loads(capsys.readouterr().out)["total"]["people"]
+    assert list(people) and all(p.startswith("person-") for p in people) and "priya@example.com" not in str(people)
+    assert "priya@example.com" in (root / ".grokmap" / "ledger.jsonl").read_text()  # the ledger is unchanged

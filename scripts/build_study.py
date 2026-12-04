@@ -98,14 +98,18 @@ def line_bars() -> str:
 def table() -> str:
     rows = sorted(REPOS, key=lambda r: -(r["share_recent"] or 0))
     out = [
-        '<p>Commits: non-merge commits since January 2025. AI columns: share of commits co-authored by an AI agent. AI lines now: share of current lines last changed by such a commit (only measured for seven repositories).</p><div style="overflow-x:auto"><table><thead><tr><th>Repository</th><th class="num">Commits</th><th class="num">AI, 2025</th><th class="num">AI, Aug–Oct 26</th><th class="num">AI lines now</th><th>Main agents</th></tr></thead><tbody>'
+        '<p>Commits: non-merge commits since January 2025. AI columns: share of commits whose metadata marks an AI agent. <em>Per change</em>: the same, counting each merged change once (<code>git log --first-parent --no-merges</code>). <em>Top author</em>: how many of the AI-marked commits from August to October 2026 came from one person. AI lines now: share of current lines last changed by such a commit, from an earlier full-history run (seven repositories).</p><div style="overflow-x:auto"><table><caption>AI-marked commits per repository</caption><thead><tr><th scope="col">Repository</th><th scope="col" class="num">Commits</th><th scope="col" class="num">AI, 2025</th><th scope="col" class="num">AI, Aug–Oct 26</th><th scope="col" class="num">Per change, Aug–Oct 26</th><th scope="col" class="num">Top author</th><th scope="col" class="num">AI lines now</th><th scope="col">Main agents</th></tr></thead><tbody>'
     ]
     for r in rows:
         top = sorted(r["tools"].items(), key=lambda kv: -kv[1])
         tools = ", ".join(t for t, _ in top[:3]) + (f" +{len(top) - 3}" if len(top) > 3 else "")
         lines = f"{r['lines']['ai_pct']:g}%" if "lines" in r else "–"
+        pct = lambda v: "–" if v is None else f"{v:g}%"  # noqa: E731
         out.append(
-            f'<tr><td>{gh(r["repo"])}</td><td class="num">{r["commits"]:,}</td><td class="num">{r["share_2025"] if r["share_2025"] is not None else "–"}%</td><td class="num"><b>{r["share_recent"]}%</b></td><td class="num">{lines}</td><td class="agents">{escape(tools) or "–"}</td></tr>'
+            f'<tr><td>{gh(r["repo"])}</td><td class="num">{r["commits"]:,}</td><td class="num">{pct(r["share_2025"])}</td>'
+            f'<td class="num"><b>{pct(r["share_recent"])}</b></td><td class="num">{pct(r.get("share_recent_changes"))}</td>'
+            f'<td class="num">{pct(r.get("top_author_share_of_ai_recent"))}</td><td class="num">{lines}</td>'
+            f'<td class="agents">{escape(tools) or "–"}</td></tr>'
         )
     out.append("</tbody></table></div>")
     return "".join(out)
@@ -116,16 +120,29 @@ def main() -> None:
     rising = sum(1 for r in REPOS if (r["share_recent"] or 0) > (r["share_2025"] or 0))
     majority = [r for r in REPOS if (r["share_recent"] or 0) >= 50]
     total_commits = sum(r["commits"] for r in REPOS)
-    trailer = DATA["claude_trailer_commits_on_github"]
+    # a single author behind most of a repository's AI-marked commits makes its per-commit share misleading
+    skewed = [r for r in majority if (r.get("top_author_share_of_ai_recent") or 0) >= 75]
     html = (ROOT / "site/study/template.html").read_text(encoding="utf-8")
     html = html.replace("{{N}}", str(n)).replace("{{RISING}}", str(rising)).replace("{{MAJORITY}}", str(len(majority)))
     html = html.replace(
         "{{MAJORITY_LIST}}",
-        ", ".join(f"{gh(r['repo'])} ({r['share_recent']:g}%)" for r in sorted(majority, key=lambda r: -r["share_recent"])),
+        ", ".join(
+            f"{gh(r['repo'])} ({r['share_recent']:g}% of commits, {r['share_recent_changes']:g}% of merged changes)"
+            for r in sorted(majority, key=lambda r: -r["share_recent"])
+        ),
     )
-    html = html.replace("{{TOTAL_COMMITS}}", f"{total_commits:,}").replace("{{TRAILER}}", f"{trailer / 1e6:.1f} million")
+    html = html.replace(
+        "{{SKEWED}}",
+        " ".join(
+            f"In {gh(r['repo'])}, {r['top_author_share_of_ai_recent']:g}% of those commits come from one author's unsquashed branch: "
+            f"counted per merged change the share is {r['share_recent_changes']:g}%."
+            for r in skewed
+        ),
+    )
+    html = html.replace("{{TOTAL_COMMITS}}", f"{total_commits:,}")
     html = html.replace("{{DUMBBELL}}", dumbbell()).replace("{{LINEBARS}}", line_bars()).replace("{{TABLE}}", table())
     html = html.replace("{{GENERATED}}", DATA["generated"]).replace("{{VERSION}}", DATA["grokmap"])
+    html = html.replace("{{DETECTOR}}", DATA.get("detector_commit", "")[:10])
     (ROOT / "site/study/index.html").write_text(html, encoding="utf-8")
     print("wrote site/study/index.html")
 

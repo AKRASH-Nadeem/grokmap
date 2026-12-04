@@ -81,6 +81,8 @@ Python 3.11+ y git. Sin otras dependencias, sin llamadas de red: nada sale de tu
 /plugin install grokmap --marketplace Aadithya-kl/grokmap
 ```
 
+(o `/plugin marketplace add Aadithya-kl/grokmap` y luego `/plugin install grokmap@grokmap`). El plugin inicia el servidor MCP con `uvx`, así que necesita [uv](https://docs.astral.sh/uv/).
+
 **Cualquier agente que lea archivos `SKILL.md`** (Codex, Cursor, Gemini CLI, OpenCode…):
 
 ```bash

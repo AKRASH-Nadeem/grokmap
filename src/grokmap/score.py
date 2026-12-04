@@ -150,7 +150,7 @@ def evaluate(scan: Scan, records: list[Record], cfg: Config, now: datetime | Non
             else:
                 st.tools[tool] += 1
                 state, knowers = matcher.match(ln.h, ln.k, meta.time if meta else None)
-                st.people.update(knowers)
+                st.people.update(cfg.person(k) for k in knowers)
                 setattr(st, state, getattr(st, state) + 1)
             st.debt += DEBT_WEIGHT[state]
             states.append(LineState(ln.lineno, state, tool, ln.sha))

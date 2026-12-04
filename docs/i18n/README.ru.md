@@ -81,6 +81,8 @@ uvx grokmap status          # no install
 /plugin install grokmap --marketplace Aadithya-kl/grokmap
 ```
 
+(или `/plugin marketplace add Aadithya-kl/grokmap`, затем `/plugin install grokmap@grokmap`). Плагин запускает MCP-сервер через `uvx`, поэтому нужен [uv](https://docs.astral.sh/uv/).
+
 **Любой агент, который читает файлы `SKILL.md`** (Codex, Cursor, Gemini CLI, OpenCode…):
 
 ```bash

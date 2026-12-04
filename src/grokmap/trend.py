@@ -176,21 +176,56 @@ def _is_ancestor(root: Path, a: str, b: str) -> bool:
 
 
 def collect(
-    root: Path, cfg: Config, by: str = "auto", since: str | None = None, use_cache: bool = True
+    root: Path,
+    cfg: Config,
+    by: str = "auto",
+    since: str | None = None,
+    use_cache: bool = True,
+    commits: bool = False,
+    first_parent: bool = False,
 ) -> tuple[str, list[Bucket]]:
-    """Lines added per period (UTC, by author date), split into human and per-agent. Merges are skipped."""
+    """Lines added per period (UTC, by author date), split into human and per-agent. Merges are skipped.
+
+    With `commits`, each bucket counts commits instead of lines (every non-merge commit, whatever it
+    touched). With `first_parent` too, it counts merged changes: each commit on the branch's own line
+    (`git log --first-parent`) once, where a merge commit stands for the whole branch it merged and
+    counts as AI if any commit on that branch does. One long unsquashed branch then counts once.
+    """
     cutoff = since_date(since) if since else None
     head = gitutil.head_sha(root)
     if head is None:
         return "week", []
     detector = Detector.build(cfg.ai_patterns, cfg.ai_commits)
 
+    all_rows = commit_rows(root, head, use_cache)
+    on_line = None
     rows: list[tuple[date, str | None, int]] = []
-    for sha, (ts, name, email, message, added_by_path) in commit_rows(root, head, use_cache).items():
+    if first_parent:
+        on_line = set(gitutil.run_git(["rev-list", "--first-parent", "--no-merges", head], root, check=False).split())
+        merges = gitutil.run_git(["log", "--first-parent", "--merges", "--format=%H %at %P", head], root, check=False)
+        for line in merges.splitlines():
+            parts = line.split()
+            if len(parts) < 4:
+                continue
+            when = datetime.fromtimestamp(int(parts[1]), UTC).date()
+            if cutoff and when < cutoff:
+                continue
+            branch = gitutil.run_git(["rev-list", "--no-merges", f"{parts[2]}..{parts[3]}"], root, check=False).split()
+            tools = Counter()
+            for sha in branch:
+                if sha in all_rows:
+                    ts, name, email, message, _ = all_rows[sha]
+                    tool = detector.tool_for(gitutil.CommitInfo(sha, name, email, ts, message))
+                    if tool:
+                        tools[tool] += 1
+            rows.append((when, tools.most_common(1)[0][0] if tools else None, 1))
+    for sha, (ts, name, email, message, added_by_path) in all_rows.items():
         when = datetime.fromtimestamp(ts, UTC).date()
         if cutoff and when < cutoff:
             continue
-        added = sum(n for path, n in added_by_path.items() if cfg.is_included(path))
+        if on_line is not None and sha not in on_line:
+            continue
+        added = 1 if commits else sum(n for path, n in added_by_path.items() if cfg.is_included(path))
         if added:
             tool = detector.tool_for(gitutil.CommitInfo(sha, name, email, ts, message))
             rows.append((when, tool, added))
@@ -238,16 +273,19 @@ def to_json(by: str, buckets: list[Bucket]) -> dict:
     }
 
 
-def render_text(by: str, buckets: list[Bucket], width: int = 40) -> str:
+def render_text(by: str, buckets: list[Bucket], width: int = 40, unit: str = "lines") -> str:
     if not buckets:
-        return "grokmap trend: no commits with added lines in range."
+        return f"grokmap trend: no {'commits' if unit != 'lines' else 'commits with added lines'} in range."
     s = summarize(buckets)
     peak = max(b.total for b in buckets) or 1
     label = "Week of" if by == "week" else "Month"
+    head = f"Lines added per {by}: {s['ai']:,} by AI ({s['ai_pct']:.0f}%), {s['human']:,} by people"
+    if unit != "lines":
+        head = f"{unit.capitalize()} per {by}: {s['ai']:,} marked as AI ({s['ai_pct']:.0f}%), {s['human']:,} not"
     lines = [
-        f"Lines added per {by}: {s['ai']:,} by AI ({s['ai_pct']:.0f}%), {s['human']:,} by people",
+        head,
         "",
-        f"{label:<11} {'AI %':>5}  {'added':>7}  █ AI  ░ people",
+        f"{label:<11} {'AI %':>5}  {'total' if unit != 'lines' else 'added':>7}  █ AI  ░ {'other' if unit != 'lines' else 'people'}",
     ]
     for b in buckets:
         n_ai = round(width * b.ai / peak)

@@ -10,7 +10,7 @@
 [![PyPI](https://img.shields.io/pypi/v/grokmap-mcp?label=pypi&color=blue)](https://pypi.org/project/grokmap-mcp/)
 [![VS Code](https://vsmarketplacebadges.dev/version-short/aadithya-kl.grokmap.svg?label=VS%20Code&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-io.github.Aadithya--kl%2Fgrokmap-6e56cf)](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Aadithya-kl/grokmap)
-[![Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap/badges/score.svg?v=0.3.1)](https://glama.ai/mcp/servers/Aadithya-kl/grokmap)
+[![Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap/badges/score.svg)](https://glama.ai/mcp/servers/Aadithya-kl/grokmap)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/aadithya-kl/grokmap)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Aadithya-kl/grokmap/badge)](https://scorecard.dev/viewer/?uri=github.com/Aadithya-kl/grokmap)
 ![python](https://img.shields.io/badge/python-3.11%2B-blue)
@@ -64,7 +64,7 @@ Pay it down: ask your coding agent to run `grokmap quiz <file>` and quiz you.
 
 ## How much of your code is AI-written?
 
-`grokmap status` answers that in seconds, and `grokmap trend` shows how it changed month by month. We ran it on 18 well-known open-source projects. In the [MCP reference servers](https://github.com/modelcontextprotocol/servers), 94% of commits from August to October 2026 were co-authored by Claude; in VS Code, 74% were co-authored by Copilot. Read the [full study](https://aadithya-kl.github.io/grokmap/study/), including its limitations.
+`grokmap status` answers that in seconds, and `grokmap trend` shows how it changed month by month. We ran it on 18 well-known open-source projects. In VS Code, 74% of commits from August to October 2026 carry a Copilot co-author trailer (73% of merged changes). Most recent commits in the [MCP reference servers](https://github.com/modelcontextprotocol/servers) carry a Claude trailer, but largely from one maintainer's unsquashed rewrite branch: per merged change it is about 41%. Read the [full study](https://aadithya-kl.github.io/grokmap/study/), including its limitations.
 
 New to the idea? [What is comprehension debt, and how do you measure it?](https://aadithya-kl.github.io/grokmap/comprehension-debt/)
 
@@ -158,9 +158,9 @@ Prefer Docker? `docker build -t grokmap-mcp .` in this repo, then use `docker ru
 | `pr_comprehension` | The AI-written lines a branch adds and how many are understood. |
 | `ai_trend` | How much of the code added each week or month each agent wrote. |
 
-[![Grok-map MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap/badges/card.svg?v=0.3.1)](https://glama.ai/mcp/servers/Aadithya-kl/grokmap)
+[![Grok-map MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap/badges/card.svg)](https://glama.ai/mcp/servers/Aadithya-kl/grokmap)
 
-Plus a `quiz_me` prompt. Every tool returns structured results with a published output schema, so agents read fields instead of parsing text. Everything runs locally on your git history: no network calls, no API keys. Find it in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Aadithya-kl/grokmap) (`io.github.Aadithya-kl/grokmap`), on [Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap), [mcpservers.org](https://mcpservers.org/servers/aadithya-kl/grokmap) and [cursor.directory](https://cursor.directory/plugins/grokmap).
+Plus a `quiz_me` prompt. Every tool returns structured results with a published output schema, so agents read fields instead of parsing text. Everything runs locally on your git history: no network calls, no API keys. Find it in the [official MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=io.github.Aadithya-kl/grokmap) (`io.github.Aadithya-kl/grokmap`), on [Glama](https://glama.ai/mcp/servers/Aadithya-kl/grokmap) and [mcpservers.org](https://mcpservers.org/servers/aadithya-kl/grokmap).
 
 <a id="vs-code-extension"></a>
 ### VS Code extension: a dashboard, quizzes and the gutter
@@ -182,7 +182,7 @@ In the editor margin, every AI-written line is coloured: **red** where nobody ha
 [![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/aadithya-kl.grokmap.svg?label=VS%20Code%20Marketplace&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
 [![Installs](https://vsmarketplacebadges.dev/installs-short/aadithya-kl.grokmap.svg?label=installs&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
 
-Search **Grok-map** in the Extensions panel and click **Install**, or run `code --install-extension aadithya-kl.grokmap`. It needs the CLI on your PATH (`pip install grokmap`), or set `grokmap.command` to `uvx grokmap`. Cursor, Windsurf and VSCodium: the extension is on its way to Open VSX; until then, install the `.vsix` from the [latest release](https://github.com/Aadithya-kl/grokmap/releases/latest) (Extensions → ⋯ → Install from VSIX).
+Search **Grok-map** in the Extensions panel and click **Install**, or run `code --install-extension aadithya-kl.grokmap`. It needs the CLI on your PATH (`pip install grokmap`), or set `grokmap.command` to `uvx grokmap`. Cursor, Windsurf and VSCodium: install it from [Open VSX](https://open-vsx.org/extension/aadithya-kl/grokmap). (Extensions → ⋯ → Install from VSIX).
 
 ## Quick start
 
@@ -229,10 +229,11 @@ jobs:
   grokmap:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0          # blame needs full history
-      - uses: Aadithya-kl/grokmap@main
+          persist-credentials: false
+      - uses: Aadithya-kl/grokmap@v0   # or pin a commit SHA
         with:
           max-debt: 40            # optional: fail above 40% debt
           max-unread: 200         # optional: fail if the PR adds >200 unchecked AI lines
@@ -285,11 +286,11 @@ It also writes the repo summary to the job page, uploads the heatmap as an artif
 
    **Squash merges:** a squash commit keeps the co-author trailers of the commits in it, so one agent trailer anywhere in a pull request makes the whole squashed pull request count as AI-written, including lines a person wrote. For accurate numbers, rebase-merge (or merge) instead, or analyse the branch before it's squashed.
 3. **Understanding.** Each ledger record stores a short key for every line a person was quizzed on, made from the line and the lines around it. A line is *understood* when someone passed a quiz on it and neither it nor its neighbours have changed since (whitespace aside), so an edit, or an identical line added somewhere else later, needs checking again. It is *skimmed* for a low score or a `review`, *fading* when the pass is older than `decay_days`.
-4. **Debt** = unread AI lines + ½ × (skimmed + fading) AI lines, divided by all meaningful lines.
+4. **Debt** = unread AI lines + ½ × (skimmed + fading) AI lines, divided by all meaningful lines. Human-written code counts as zero debt, so a repository that's mostly human has low debt even if nobody has checked its AI code; `status` also shows the plainer number, the share of AI-written lines someone has understood.
 
 `grokmap trend` uses `git log --numstat` with the same detection, so you can see when AI started writing most of your code. Lines count in the week or month (UTC) of their author date, so rebased work keeps its original date. Results are cached in git's directory, and later runs read only the new commits.
 
-Blame results are cached per file in git's own directory (`.git/grokmap/`), checked against history on every run. A 318,000-line repo with 3,000 files takes about 17 seconds the first time and about a second after that.
+Blame results are cached per file in git's own directory (`.git/grokmap/`), checked against history on every run. Measured on [fastapi](https://github.com/fastapi/fastapi) (2,855 scanned files, 236,000 lines, 8,187 commits) on a 2-core Xeon cloud VM: the first `grokmap status` took 65 s, later runs about 1 s. First scans scale with cores (`GROKMAP_JOBS`), are saved as they go, and `report` and `trend` take longer.
 
 ## Configuration
 
@@ -303,6 +304,7 @@ max_debt = 40           # default limit for `grokmap check`
 exclude = ["docs/**", "examples/**"]
 critical = ["src/payments/**", "src/auth/**"]
 ignore_commits = ["3f2a9c1"]   # formatting commits blame should look past
+people = "pseudonymous"        # show person-1a2b3c instead of emails (the ledger keeps emails)
 
 [grokmap.ai_patterns]
 internal-bot = "^co-authored-by:.*internal-bot"
@@ -318,6 +320,8 @@ Lock files, build output, vendored code, minified files, media and binaries are 
 
 **Is this surveillance?** No. Grok-map measures *code*, not people. Nobody is quizzed unless they ask, the ledger only holds what people chose to record, and the main number is about the codebase. If your team would use it to rank people, don't adopt it.
 
+**What does it store about people?** The ledger holds, per record, who answered (an email by default), the score, the method, the time and which lines. Status, the report, `who` and the MCP tools show per-person counts, the panel shows your own weekly streak, and low scores are recorded too (they count as skimmed). With `people = "pseudonymous"` every result shows a stable pseudonym per repository instead of emails; the ledger itself is unchanged. **To erase someone:** remove their lines from `.grokmap/ledger.jsonl` and commit that. Git history, and union merges from branches made before the removal, still hold the old lines; rewriting history is the only way to remove those.
+
 **What about AI code pasted from a chat window?** Grok-map can't see it, so it counts as human-written. Detection is deliberately conservative: it only flags commits with real evidence and never guesses from code style. Adding an `AI-Assisted:` trailer (or your own pattern) fixes this going forward.
 
 **Can I game it?** You can mark code as understood without a quiz, the same way you can approve a PR without reading it. The point is an honest map for your own team, and the skill is written to never record a score the person didn't earn.
@@ -330,7 +334,7 @@ To *grok* is to understand something so thoroughly it becomes part of you. This 
 
 ## Roadmap
 
-Ideas the project wants help with are tracked as [issues](https://github.com/Aadithya-kl/grokmap/issues). The [good first issues](https://github.com/Aadithya-kl/grokmap/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) are small and well scoped. The biggest ones: an editor extension that colors understood and unread lines in the gutter, keeping understanding across file renames, and detection for more agents.
+Ideas the project wants help with are tracked as [issues](https://github.com/Aadithya-kl/grokmap/issues). The [good first issues](https://github.com/Aadithya-kl/grokmap/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) are small and well scoped. The biggest ones: detection for more agents, a JetBrains plugin, and following understanding through files that are split or merged (renames already work).
 
 ## Contributing
 

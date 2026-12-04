@@ -85,6 +85,16 @@ class Config:
     ai_commits: dict[str, str] = field(default_factory=dict)
     max_file_lines: int = 20000
     ignore_commits: list[str] = field(default_factory=list)  # formatting commits blame should look past
+    people: str = "names"  # "pseudonymous": show people as stable pseudonyms instead of emails
+    people_salt: str = ""
+
+    def person(self, who: str) -> str:
+        """How a person is shown in results (the ledger itself always keeps what was recorded)."""
+        if self.people != "pseudonymous":
+            return who
+        import hashlib
+
+        return "person-" + hashlib.sha256(f"{self.people_salt}:{who.strip().lower()}".encode()).hexdigest()[:6]
 
     def is_included(self, path: str) -> bool:
         if self.include and not any(match(path, g) for g in self.include):
@@ -178,6 +188,15 @@ def load_config(root: Path) -> Config:
             re.compile(pat.removeprefix("author:"))
         except re.error as exc:
             raise ConfigError(f"ai_patterns.{tool} is not a valid regular expression: {exc}") from None
+    if "people" in data:
+        if data["people"] not in ("names", "pseudonymous"):
+            raise ConfigError('people must be "names" or "pseudonymous"')
+        cfg.people = data["people"]
+        if cfg.people == "pseudonymous":
+            from grokmap import gitutil
+
+            # per repository, so the same person gets different pseudonyms in different repositories
+            cfg.people_salt = gitutil.run_git(["rev-list", "--max-parents=0", "HEAD"], root, check=False).split("\n")[0]
     unknown = set(data) - KNOWN_KEYS
     if unknown:
         raise ConfigError(f"unknown setting{'s' if len(unknown) > 1 else ''}: {', '.join(sorted(unknown))}")
@@ -190,7 +209,7 @@ class ConfigError(ValueError):
 
 KNOWN_KEYS = {
     "pass_score", "decay_days", "max_debt", "max_file_lines", "include", "exclude", "critical",
-    "ignore_commits", "ai_patterns", "ai_commits",
+    "ignore_commits", "ai_patterns", "ai_commits", "people",
 }  # fmt: skip
 
 

@@ -150,7 +150,12 @@ def cmd_status(args) -> int:
         print(f"    understood         {t.understood:,}  ({100 * t.understood / t.ai:.0f}%)")
         print(f"    fading             {t.fading:,}")
         print(f"    skimmed            {t.skimmed:,}")
-        print(f"    nobody checked     {t.unread:,}")
+        print(f"    not verified       {t.unread:,}")
+        if not ledger_path(root).exists() or not load_ledger(root, warn=False):
+            print(
+                "  No understanding recorded yet: Grok-map only counts quizzes and reviews in .grokmap/ledger.jsonl "
+                "(`grokmap quiz <file>` with your coding agent)."
+            )
     if res.critical_files:
         c = res.critical
         print(f"  Critical paths       {_debt_label(c.debt_pct, c.ai)} debt over {c.lines:,} lines")
@@ -216,7 +221,9 @@ def cmd_report(args) -> int:
 def cmd_trend(args) -> int:
     root, cfg = _context(args)
     try:
-        by, buckets = trend.collect(root, cfg, args.by, args.since)
+        if args.first_parent and not args.commits:
+            raise ValueError("--first-parent goes with --commits")
+        by, buckets = trend.collect(root, cfg, args.by, args.since, commits=args.commits, first_parent=args.first_parent)
     except ValueError as exc:
         print(f"grokmap trend: {exc}", file=sys.stderr)
         return 2
@@ -228,7 +235,8 @@ def cmd_trend(args) -> int:
             data.update(shallow=True, warning=SHALLOW_WARNING)
         print(json.dumps({"schema_version": SCHEMA_VERSION, **data}, indent=2))
     else:
-        print(trend.render_text(by, buckets))
+        unit = ("merged changes" if args.first_parent else "commits") if args.commits else "lines"
+        print(trend.render_text(by, buckets, unit=unit))
     return 0
 
 
@@ -673,6 +681,10 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("trend", help="AI-written vs human-written lines added over time")
     s.add_argument("--by", choices=("auto", "week", "month"), default="auto")
     s.add_argument("--since", help="only commits after this date, e.g. 2026-01-01 or '6 months ago'")
+    s.add_argument("--commits", action="store_true", help="count commits marked as AI instead of lines added")
+    s.add_argument(
+        "--first-parent", action="store_true", help="with --commits: count each merged change once (git log --first-parent)"
+    )
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_trend)
 

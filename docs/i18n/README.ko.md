@@ -81,6 +81,8 @@ Python 3.11 이상과 git만 있으면 됩니다. 다른 의존성도, 네트워
 /plugin install grokmap --marketplace Aadithya-kl/grokmap
 ```
 
+(또는 `/plugin marketplace add Aadithya-kl/grokmap` 후 `/plugin install grokmap@grokmap`). 플러그인은 `uvx`로 MCP 서버를 실행하므로 [uv](https://docs.astral.sh/uv/)가 필요합니다.
+
 **`SKILL.md` 파일을 읽는 모든 에이전트** (Codex, Cursor, Gemini CLI, OpenCode 등):
 
 ```bash

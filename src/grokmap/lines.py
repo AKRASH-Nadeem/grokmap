@@ -78,6 +78,7 @@ def file_lines(root: Path, cfg: Config, path: str, contents: str | None = None) 
             info = infos.get(sha)
             state, knowers = matcher.match(h, k, info.time if info else None)
             entry.update(state=state, agent=agent)
+            knowers = {cfg.person(k) for k in knowers}
             if knowers:
                 entry["understood_by"] = sorted(knowers)
             stats.tools[agent] += 1

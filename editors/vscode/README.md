@@ -49,7 +49,7 @@ Search **Grok-map** in the Extensions panel, or run `code --install-extension aa
 
 ## Requirements
 
-The `grokmap` command-line tool, version 0.5 or later:
+The `grokmap` command-line tool, version 0.8.0 or later:
 
 ```bash
 pip install grokmap        # or: pipx install grokmap
@@ -61,7 +61,9 @@ No install? The panel offers **Use uvx instead**, or set **grokmap.command** to 
 
 Grok-map reads your git history locally. It makes no network calls, and needs no account and no API keys.
 
-The one exception is a quiz taken in the panel. It sends the lines being quizzed, and your answers, to the AI model you picked in VS Code, through VS Code's own language model API. VS Code asks your permission the first time. If you hand the quiz to an assistant instead, it goes wherever that assistant sends it.
+The one exception is a quiz taken in the panel. It sends the lines being quizzed, and your answers, to the AI model you picked in VS Code, through VS Code's own language model API. VS Code asks your permission the first time. If you hand the quiz to an assistant instead, it goes wherever that assistant sends it. **Install for me** and **Update now** download the command-line tool from PyPI with uv or pip.
+
+Also on [Open VSX](https://open-vsx.org/extension/aadithya-kl/grokmap) for Cursor, Windsurf and VSCodium.
 
 ## Settings
 
