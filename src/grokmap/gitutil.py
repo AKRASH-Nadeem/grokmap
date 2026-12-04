@@ -221,3 +221,37 @@ def diff_added_lines(root: Path, path: str, base: str | None, staged: bool) -> l
             if count > 0:
                 ranges.append((start, start + count - 1))
     return ranges
+
+
+_renames: dict[tuple[str, str], dict[str, list[str]]] = {}
+
+
+def former_paths(root: Path, head: str | None) -> dict[str, list[str]]:
+    """For each path renamed in the history of HEAD, the names it had before (newest first).
+
+    blame follows renames, so lines in `b.py` can be the ones someone checked as `a.py`. One
+    `git log` for the whole history, kept in memory per HEAD.
+    """
+    if not head:
+        return {}
+    key = (str(root), head)
+    if key not in _renames:
+        out = run_git(["log", "-M", "--diff-filter=R", "--name-status", "-z", "--format=", head], root, check=False)
+        parts = out.strip("\0\n").split("\0")
+        older: dict[str, str] = {}
+        i = 0
+        while i + 2 < len(parts):
+            status, old, new = parts[i].strip(), parts[i + 1], parts[i + 2]
+            if status.startswith("R") and new not in older:  # newest rename of a name wins
+                older[new] = old
+            i += 3
+        chains: dict[str, list[str]] = {}
+        for new in older:
+            seen, cur, chain = {new}, new, []
+            while cur in older and older[cur] not in seen:
+                cur = older[cur]
+                seen.add(cur)
+                chain.append(cur)
+            chains[new] = chain
+        _renames[key] = chains
+    return _renames[key]

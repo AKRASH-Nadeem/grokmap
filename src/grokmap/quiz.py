@@ -106,10 +106,10 @@ def read_lines(root: Path, path: str) -> list[str]:
         return []
 
 
-def known_matcher(records: list[Record], who: str, path: str, cfg: Config) -> Matcher:
-    """Matches the lines of `path` that `who` has already shown they understand."""
+def known_matcher(records: list[Record], who: str, path: str, cfg: Config, former: tuple[str, ...] = ()) -> Matcher:
+    """Matches the lines of `path` (once called one of `former`) that `who` has shown they understand."""
     now = datetime.now(UTC)
-    mine = [(UNDERSTOOD, r) for r in records if r.path == path and r.who == who]
+    mine = [(UNDERSTOOD, r) for r in records if (r.path == path or r.path in former) and r.who == who]
     return Matcher([(st, r) for st, r in mine if _record_state(r, cfg, now) == UNDERSTOOD])
 
 
@@ -125,6 +125,7 @@ def build_targets(
     include_human: bool = False,
 ) -> list[Target]:
     records = load_ledger(root)
+    renamed = gitutil.former_paths(root, gitutil.head_sha(root))
     targets: list[Target] = []
 
     if diff_mode:
@@ -137,7 +138,7 @@ def build_targets(
             added = gitutil.diff_added_lines(root, path, diff_base, staged)
             if added is None:
                 added = [(1, len(text))]
-            known = known_matcher(records, who, path, cfg)
+            known = known_matcher(records, who, path, cfg, tuple(renamed.get(path, [])))
             spans = [(lo, min(hi, len(text))) for lo, hi in added]
             picked = []
             for n, h, k in keyed_lines(text):
@@ -156,7 +157,7 @@ def build_targets(
         wanted = [f for f in wanted if any(f == p or f.startswith(p + "/") or p in ("", ".") for p in norm_paths)]
     for path in sorted(wanted):
         fs = scan.files[path]
-        known = known_matcher(records, who, path, cfg)
+        known = known_matcher(records, who, path, cfg, tuple(renamed.get(path, [])))
         picked, tools = [], set()
         for ln in fs.lines:
             meta = scan.commits.get(ln.sha)

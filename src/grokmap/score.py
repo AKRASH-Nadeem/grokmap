@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
+from grokmap import gitutil
 from grokmap.config import Config
 from grokmap.ledger import Record
 from grokmap.scan import Scan
@@ -131,12 +132,14 @@ def evaluate(scan: Scan, records: list[Record], cfg: Config, now: datetime | Non
     for rec in records:
         by_path[rec.path].append((_record_state(rec, cfg, now), rec))
 
+    # understanding follows a file through renames, as blame does
+    renamed = gitutil.former_paths(scan.root, scan.head) if by_path else {}
     files: dict[str, Stats] = {}
     line_states: dict[str, list[LineState]] = {}
     for path, fs in scan.files.items():
         st = Stats()
         states: list[LineState] = []
-        matcher = Matcher(by_path.get(path, []))
+        matcher = Matcher(by_path.get(path, []) + [r for old in renamed.get(path, []) for r in by_path.get(old, [])])
         for ln in fs.lines:
             meta = scan.commits.get(ln.sha)
             tool = meta.tool if meta else None

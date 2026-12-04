@@ -174,3 +174,21 @@ def test_legacy_v1_records_only_cover_lines_committed_before_them(repo):
     states = _states(repo.root)
     assert states[3] == states[4] == "understood"  # existed when the v1 record was made
     assert states[9] == states[10] == "unread"  # added afterwards
+
+
+def test_understanding_follows_a_renamed_file(repo):
+    _f_repo(repo)
+    main(["-C", str(repo.root), "mark", "f.py", "--score", "1", "--who", "p@x.io"])
+    repo.git("mv", "f.py", "g.py")
+    repo.commit("rename")
+    from grokmap.config import Config
+    from grokmap.lines import file_lines
+    from grokmap.quiz import build_targets
+    from grokmap.scan import scan_repo
+    from grokmap.score import evaluate
+
+    cfg = Config()
+    scan = scan_repo(repo.root, cfg)
+    assert evaluate(scan, load_ledger(repo.root), cfg).files["g.py"].unread == 0
+    assert {e["state"] for e in file_lines(repo.root, cfg, "g.py")["lines"]} == {"understood"}
+    assert build_targets(repo.root, cfg, "p@x.io", scan, ["g.py"], None, False, False) == []

@@ -50,7 +50,8 @@ def file_lines(root: Path, cfg: Config, path: str, contents: str | None = None) 
     agents = {sha: detector.tool_for(info) for sha, info in infos.items()}
 
     now = datetime.now(UTC)
-    recs = [(_record_state(r, cfg, now), r) for r in load_ledger(root) if r.path == rel]
+    paths = {rel, *gitutil.former_paths(root, gitutil.head_sha(root)).get(rel, [])}
+    recs = [(_record_state(r, cfg, now), r) for r in load_ledger(root) if r.path in paths]
 
     matcher = Matcher(recs)
     stats = Stats()
