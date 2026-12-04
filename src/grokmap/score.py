@@ -95,6 +95,36 @@ def _record_state(rec: Record, cfg: Config, now: datetime) -> str:
     return UNDERSTOOD
 
 
+class Matcher:
+    """Which ledger records cover each line of one file, in file order.
+
+    v2 records match on context keys, each recorded key covering one line (a multiset), so a
+    record of 3 lines never covers more than 3. Legacy v1 records match a bare line hash, and only
+    for lines committed no later than the record (`line_time`, a Unix time; None means not
+    committed), so they can't cover a copy of a line that an agent adds afterwards.
+    """
+
+    def __init__(self, recs: list[tuple[str, Record]]):
+        self.recs = recs
+        self.left = [Counter(rec.keys) for _, rec in recs]
+        self.at = [rec.at.timestamp() for _, rec in recs]
+
+    def match(self, h: str, k: str, line_time: float | None) -> tuple[str, set[str]]:
+        state, best, knowers = UNREAD, -1, set()
+        for i, (rstate, rec) in enumerate(self.recs):
+            if rec.keys:
+                if self.left[i][k] <= 0:
+                    continue
+                self.left[i][k] -= 1
+            elif h not in rec.hashes or line_time is None or line_time > self.at[i]:
+                continue
+            if rstate in (UNDERSTOOD, FADING):
+                knowers.add(rec.who)
+            if _RANK[rstate] > best:
+                best, state = _RANK[rstate], rstate
+        return state, knowers
+
+
 def evaluate(scan: Scan, records: list[Record], cfg: Config, now: datetime | None = None) -> Result:
     now = now or datetime.now(UTC)
     by_path: dict[str, list[tuple[str, Record]]] = defaultdict(list)
@@ -106,7 +136,7 @@ def evaluate(scan: Scan, records: list[Record], cfg: Config, now: datetime | Non
     for path, fs in scan.files.items():
         st = Stats()
         states: list[LineState] = []
-        recs = by_path.get(path, [])
+        matcher = Matcher(by_path.get(path, []))
         for ln in fs.lines:
             meta = scan.commits.get(ln.sha)
             tool = meta.tool if meta else None
@@ -116,15 +146,7 @@ def evaluate(scan: Scan, records: list[Record], cfg: Config, now: datetime | Non
                 st.human += 1
             else:
                 st.tools[tool] += 1
-                state = UNREAD
-                best = -1
-                knowers: set[str] = set()
-                for rstate, rec in recs:
-                    if ln.h in rec.hashes:
-                        if rstate in (UNDERSTOOD, FADING):
-                            knowers.add(rec.who)
-                        if _RANK[rstate] > best:
-                            best, state = _RANK[rstate], rstate
+                state, knowers = matcher.match(ln.h, ln.k, meta.time if meta else None)
                 st.people.update(knowers)
                 setattr(st, state, getattr(st, state) + 1)
             st.debt += DEBT_WEIGHT[state]

@@ -14,8 +14,8 @@ from grokmap import gitutil
 from grokmap.config import Config
 from grokmap.detect import Detector
 from grokmap.ledger import load_ledger
-from grokmap.scan import is_meaningful, line_hash, normalize, parse_blame
-from grokmap.score import _RANK, DEBT_WEIGHT, FADING, HUMAN, UNDERSTOOD, UNREAD, Stats, _record_state
+from grokmap.scan import keyed_lines, parse_blame
+from grokmap.score import DEBT_WEIGHT, HUMAN, Matcher, Stats, _record_state
 
 UNCOMMITTED = "uncommitted"
 _ZERO = "0" * 40
@@ -52,14 +52,12 @@ def file_lines(root: Path, cfg: Config, path: str, contents: str | None = None) 
     now = datetime.now(UTC)
     recs = [(_record_state(r, cfg, now), r) for r in load_ledger(root) if r.path == rel]
 
+    matcher = Matcher(recs)
     stats = Stats()
     out_lines = []
     used: set[str] = set()
-    for lineno, sha, content in rows:
-        norm = normalize(content)
-        if not is_meaningful(norm):
-            continue
-        h = line_hash(norm)
+    for n, h, k in keyed_lines([content for _, _, content in rows]):
+        lineno, sha, _ = rows[n - 1]
         entry: dict = {"line": lineno}
         if sha == _ZERO:
             entry["state"] = UNCOMMITTED
@@ -73,13 +71,8 @@ def file_lines(root: Path, cfg: Config, path: str, contents: str | None = None) 
             entry["state"] = HUMAN
             stats.human += 1
         else:
-            state, best, knowers = UNREAD, -1, set()
-            for rstate, rec in recs:
-                if h in rec.hashes:
-                    if rstate in (UNDERSTOOD, FADING):
-                        knowers.add(rec.who)
-                    if _RANK[rstate] > best:
-                        best, state = _RANK[rstate], rstate
+            info = infos.get(sha)
+            state, knowers = matcher.match(h, k, info.time if info else None)
             entry.update(state=state, agent=agent)
             if knowers:
                 entry["understood_by"] = sorted(knowers)

@@ -18,7 +18,7 @@ def week_start(t: datetime) -> datetime:
 
 def _bucket(recs: list[Record], me: str, cfg: Config) -> dict:
     def lines(rs):
-        return sum(len(r.hashes) for r in rs)
+        return sum(r.size for r in rs)
 
     passed = [r for r in recs if r.method != "review" and r.score >= cfg.pass_score]
     mine = [r for r in recs if r.who == me]

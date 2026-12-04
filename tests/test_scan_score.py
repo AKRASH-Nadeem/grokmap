@@ -60,7 +60,8 @@ def test_quiz_marks_understanding_and_edits_reset_it(mixed_repo):
     p.write_text(p.read_text().replace('raise ValueError("negative radius")', 'raise ValueError(f"bad radius {r}")'))
     mixed_repo.commit("Better error" + "\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
     res = evaluate(scan_repo(root, cfg), load_ledger(root), cfg)
-    assert res.files["src/ai.py"].understood == 6 and res.files["src/ai.py"].unread == 1
+    # the edited line and its two neighbours (whose context changed) need checking again
+    assert res.files["src/ai.py"].understood == 4 and res.files["src/ai.py"].unread == 3
 
 
 def test_review_low_scores_and_decay(mixed_repo):
@@ -73,7 +74,7 @@ def test_review_low_scores_and_decay(mixed_repo):
 
     old = datetime.now(UTC) - timedelta(days=400)
     rec = load_ledger(root)[1]
-    append_records(root, [Record(rec.path, "c@x.io", 1.0, "quiz", old, rec.hashes)])
+    append_records(root, [Record(rec.path, "c@x.io", 1.0, "quiz", old, rec.hashes, keys=rec.keys)])
     res = evaluate(scan_repo(root, cfg), load_ledger(root), cfg)
     assert res.files["src/ai.py"].fading == 7 and res.files["src/ai.py"].people == {"c@x.io": 7}
     cfg.decay_days = 0
@@ -84,7 +85,7 @@ def test_review_low_scores_and_decay(mixed_repo):
 def test_mark_line_ranges_and_percent_scores(mixed_repo):
     root, cfg = mixed_repo.root, Config()
     recs = mark(root, cfg, ["src/ai.py:1-6"], 85, "quiz", "dev@example.com", None)
-    assert recs[0].score == 0.85 and len(recs[0].hashes) == 4
+    assert recs[0].score == 0.85 and recs[0].size == 4
     res = evaluate(scan_repo(root, cfg), load_ledger(root), cfg)
     assert res.files["src/ai.py"].understood == 4 and res.files["src/ai.py"].unread == 3
 

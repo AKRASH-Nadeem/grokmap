@@ -270,7 +270,7 @@ It also writes the repo summary to the job page, uploads the heatmap as an artif
    | Your own | any regex in `[grokmap.ai_patterns]`, or specific commits in `[grokmap.ai_commits]` |
 
    Squash merges keep co-author trailers, so detection survives the usual GitHub workflow.
-3. **Understanding.** Each ledger record stores short hashes of the lines a person was quizzed on. A line is *understood* when someone passed a quiz on its current content, *skimmed* for a low score or a `review`, *fading* when the pass is older than `decay_days`.
+3. **Understanding.** Each ledger record stores a short key for every line a person was quizzed on, made from the line and the lines around it. A line is *understood* when someone passed a quiz on it and neither it nor its neighbours have changed since (whitespace aside), so an edit, or an identical line added somewhere else later, needs checking again. It is *skimmed* for a low score or a `review`, *fading* when the pass is older than `decay_days`.
 4. **Debt** = unread AI lines + ½ × (skimmed + fading) AI lines, divided by all meaningful lines.
 
 `grokmap trend` uses `git log --numstat` with the same detection, so you can see when AI started writing most of your code.

@@ -15,7 +15,7 @@ from grokmap.config import Config
 from grokmap.detect import Detector
 from grokmap.fsutil import UnsafePathError, safe_write
 
-CACHE_VERSION = 3
+CACHE_VERSION = 4
 STATE_DIR = ".grokmap"
 _TRIVIAL = re.compile(r"^[\W_]{0,3}$")
 _WS = re.compile(r"\s+")
@@ -35,11 +35,34 @@ def line_hash(norm: str) -> str:
     return hashlib.sha1(norm.encode("utf-8", "replace"), usedforsecurity=False).hexdigest()[:8]
 
 
+def context_keys(norms: list[str]) -> list[str]:
+    """One key per meaningful line: the line together with its meaningful neighbours.
+
+    Two identical lines in different places (`return None`, `if y is None:`) get different keys,
+    so understanding recorded for one never covers the other, or a copy an agent adds later.
+    Whitespace-only edits keep the keys, as with line_hash.
+    """
+    out = []
+    for i, norm in enumerate(norms):
+        prev = norms[i - 1] if i else ""
+        nxt = norms[i + 1] if i + 1 < len(norms) else ""
+        out.append(line_hash(f"{prev}\n{norm}\n{nxt}"))
+    return out
+
+
+def keyed_lines(texts: list[str]) -> list[tuple[int, str, str]]:
+    """(lineno, line_hash, context key) for each meaningful line of a whole file, numbered from 1."""
+    rows = [(n, norm) for n, raw in enumerate(texts, start=1) if is_meaningful(norm := normalize(raw))]
+    keys = context_keys([norm for _, norm in rows])
+    return [(n, line_hash(norm), k) for (n, norm), k in zip(rows, keys, strict=True)]
+
+
 @dataclass
 class Line:
     lineno: int
     sha: str
-    h: str
+    h: str  # the line's own hash (legacy ledger records match on this)
+    k: str  # the line in context (what new ledger records match on)
 
 
 @dataclass
@@ -171,11 +194,8 @@ def scan_repo(root: Path, cfg: Config, use_cache: bool = True, progress=None, on
         rows = parse_blame(porcelain)
         if len(rows) > cfg.max_file_lines:
             return tf, None, False
-        lines = []
-        for lineno, sha, content in rows:
-            norm = normalize(content)
-            if is_meaningful(norm):
-                lines.append([lineno, sha, line_hash(norm)])
+        keyed = keyed_lines([content for _, _, content in rows])
+        lines = [[rows[n - 1][0], rows[n - 1][1], h, k] for n, h, k in keyed]
         return tf, lines, False
 
     workers = max(2, min(8, (os.cpu_count() or 4)))
@@ -191,7 +211,7 @@ def scan_repo(root: Path, cfg: Config, use_cache: bool = True, progress=None, on
                 continue
             new_blame[tf.path] = {"blob": tf.blob, "lines": lines}
             if lines:
-                scan.files[tf.path] = FileScan(tf.path, [Line(row[0], row[1], row[2]) for row in lines])
+                scan.files[tf.path] = FileScan(tf.path, [Line(*row) for row in lines])
 
     # commit metadata (cached raw, AI detection re-run every time so config changes apply)
     shas = sorted({ln.sha for f in scan.files.values() for ln in f.lines})

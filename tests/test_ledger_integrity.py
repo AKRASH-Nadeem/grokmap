@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from conftest import CLAUDE_TRAILER
 
 from grokmap.cli import main
 from grokmap.ledger import ledger_path, load_ledger
@@ -110,3 +111,66 @@ def test_an_agent_identity_is_never_recorded_as_understanding(mixed_repo, email,
     assert not ledger_path(root).exists()
     # naming the person works
     assert main(["-C", str(root), "mark", "src/ai.py", "--score", "1", "--who", "priya@example.com"]) == 0
+
+
+F_PY = """
+def get(d, key, default_value):
+    y = d.get(key)
+    if y is None:
+        return default_value
+    return y
+"""
+
+
+def _f_repo(repo):
+    repo.write("f.py", F_PY)
+    repo.commit("add f" + CLAUDE_TRAILER)
+    return repo
+
+
+def _states(root):
+    from grokmap.config import Config
+    from grokmap.lines import file_lines
+
+    return {e["line"]: e["state"] for e in file_lines(root, Config(), "f.py")["lines"]}
+
+
+def _add_copy(repo):
+    text = (repo.root / "f.py").read_text() + "\n\ndef other(z):\n    if y is None:\n        return default_value\n    return z\n"
+    (repo.root / "f.py").write_text(text)
+    repo.commit("copy" + CLAUDE_TRAILER)
+
+
+def test_understanding_does_not_spread_to_identical_lines_added_later(repo):
+    _f_repo(repo)
+    assert main(["-C", str(repo.root), "mark", "f.py:3-4", "--score", "1", "--who", "p@x.io"]) == 0
+    _add_copy(repo)
+    states = _states(repo.root)
+    assert [n for n, s in states.items() if s == "understood"] == [3, 4]
+    assert states[9] == states[10] == "unread"
+
+
+def test_whitespace_only_edits_keep_understanding(repo):
+    _f_repo(repo)
+    main(["-C", str(repo.root), "mark", "f.py", "--score", "1", "--who", "p@x.io"])
+    p = repo.root / "f.py"
+    p.write_text(p.read_text().replace("    ", "\t").replace("y = d.get(key)", "y  =  d.get(key)"))
+    repo.commit("reformat" + CLAUDE_TRAILER)
+    assert set(_states(repo.root).values()) == {"understood"}
+
+
+def test_legacy_v1_records_only_cover_lines_committed_before_them(repo):
+    from grokmap.scan import line_hash, normalize
+
+    _f_repo(repo)
+    hashes = "".join(line_hash(normalize(x)) for x in ("if y is None:", "return default_value"))
+    _write_ledger(repo, {**GOOD, "path": "f.py", "lines": hashes, "at": "2026-11-01T00:00:00Z"})
+    _add_copy(repo)  # the test repo's commits are dated January 2026, so make this one later
+    (repo.root / "f.py").write_text((repo.root / "f.py").read_text() + "\n# later\n")
+    repo.git("add", "-A")
+    repo.git(
+        "commit", "-q", "--amend", "--no-edit", "--date", "2026-11-20T00:00:00", env={"GIT_COMMITTER_DATE": "2026-11-20T00:00:00"}
+    )
+    states = _states(repo.root)
+    assert states[3] == states[4] == "understood"  # existed when the v1 record was made
+    assert states[9] == states[10] == "unread"  # added afterwards

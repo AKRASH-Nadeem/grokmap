@@ -225,7 +225,7 @@ def record_understanding(
         "who": who,
         "score": round(recs[0].score, 3) if recs else None,
         "counts_as": state if recs else None,
-        "lines": sum(len(r.hashes) for r in recs),
+        "lines": sum(r.size for r in recs),
         "files": [r.path for r in recs],
         "ledger": ".grokmap/ledger.jsonl",
         "reminder": "Ask the user to commit .grokmap/ledger.jsonl with their change so the team shares it.",

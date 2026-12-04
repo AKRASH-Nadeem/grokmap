@@ -259,7 +259,7 @@ def cmd_mark(args) -> int:
     if not recs:
         print("grokmap mark: nothing to record (no meaningful lines in those files).")
         return 1
-    n = sum(len(r.hashes) for r in recs)
+    n = sum(r.size for r in recs)
     state = "understood" if args.method != "review" and recs[0].score >= cfg.pass_score else "skimmed"
     print(f"grokmap: recorded {who} — {args.method}, score {recs[0].score:.2f} ({state}) — {n} lines in {len(recs)} file(s)")
     print(f"         ledger: {ledger_path(root).relative_to(root)} (commit it so your team shares it)")

@@ -11,8 +11,8 @@ from grokmap import gitutil
 from grokmap.config import Config, parse_score
 from grokmap.detect import check_person
 from grokmap.ledger import Record, append_records, load_ledger
-from grokmap.scan import Scan, is_meaningful, line_hash, normalize
-from grokmap.score import UNDERSTOOD, _record_state, ranges
+from grokmap.scan import Scan, keyed_lines
+from grokmap.score import UNDERSTOOD, Matcher, _record_state, ranges
 
 LANG = {
     ".py": "python",
@@ -106,13 +106,11 @@ def read_lines(root: Path, path: str) -> list[str]:
         return []
 
 
-def known_hashes(records: list[Record], who: str, path: str, cfg: Config) -> set[str]:
+def known_matcher(records: list[Record], who: str, path: str, cfg: Config) -> Matcher:
+    """Matches the lines of `path` that `who` has already shown they understand."""
     now = datetime.now(UTC)
-    known: set[str] = set()
-    for rec in records:
-        if rec.path == path and rec.who == who and _record_state(rec, cfg, now) == UNDERSTOOD:
-            known |= rec.hashes
-    return known
+    mine = [(UNDERSTOOD, r) for r in records if r.path == path and r.who == who]
+    return Matcher([(st, r) for st, r in mine if _record_state(r, cfg, now) == UNDERSTOOD])
 
 
 def build_targets(
@@ -139,13 +137,12 @@ def build_targets(
             added = gitutil.diff_added_lines(root, path, diff_base, staged)
             if added is None:
                 added = [(1, len(text))]
-            known = known_hashes(records, who, path, cfg)
+            known = known_matcher(records, who, path, cfg)
+            spans = [(lo, min(hi, len(text))) for lo, hi in added]
             picked = []
-            for lo, hi in added:
-                for n in range(lo, min(hi, len(text)) + 1):
-                    norm = normalize(text[n - 1])
-                    if is_meaningful(norm) and line_hash(norm) not in known:
-                        picked.append(n)
+            for n, h, k in keyed_lines(text):
+                if any(lo <= n <= hi for lo, hi in spans) and known.match(h, k, None)[0] != UNDERSTOOD:
+                    picked.append(n)
             if picked:
                 rs = ranges(picked)
                 targets.append(Target(path, rs, [], _slice(text, rs)))
@@ -159,12 +156,12 @@ def build_targets(
         wanted = [f for f in wanted if any(f == p or f.startswith(p + "/") or p in ("", ".") for p in norm_paths)]
     for path in sorted(wanted):
         fs = scan.files[path]
-        known = known_hashes(records, who, path, cfg)
+        known = known_matcher(records, who, path, cfg)
         picked, tools = [], set()
         for ln in fs.lines:
             meta = scan.commits.get(ln.sha)
             tool = meta.tool if meta else None
-            if (tool or include_human) and ln.h not in known:
+            if (tool or include_human) and known.match(ln.h, ln.k, meta.time if meta else None)[0] != UNDERSTOOD:
                 picked.append(ln.lineno)
                 if tool:
                     tools.add(tool)
@@ -300,6 +297,7 @@ def mark(
     who: str,
     line_spec: str | None,
     note: str = "",
+    extra: tuple[tuple[str, object], ...] = (),
 ) -> list[Record]:
     """Record understanding for files (optionally only some lines). Directories expand to their files."""
     score = parse_score(score)
@@ -335,15 +333,9 @@ def mark(
     records = []
     for path, rs in jobs:
         text = read_lines(root, path)
-        wanted = set()
-        for n, raw in enumerate(text, start=1):
-            if rs and not any(lo <= n <= hi for lo, hi in rs):
-                continue
-            norm = normalize(raw)
-            if is_meaningful(norm):
-                wanted.add(line_hash(norm))
-        if wanted:
-            records.append(Record(path, who, score, method, now, frozenset(wanted), note))
+        keys = tuple(k for n, _, k in keyed_lines(text) if not rs or any(lo <= n <= hi for lo, hi in rs))
+        if keys:
+            records.append(Record(path, who, score, method, now, frozenset(), note, keys, extra))
     if records:
         append_records(root, records)
     return records
