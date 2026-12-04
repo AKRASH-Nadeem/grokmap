@@ -40,8 +40,7 @@ def test_scan_attributes_lines_and_skips_noise(mixed_repo):
 
 def test_cache_round_trip(mixed_repo):
     first = scan_repo(mixed_repo.root, Config())
-    assert (mixed_repo.root / ".grokmap" / "cache.json").exists()
-    assert (mixed_repo.root / ".grokmap" / ".gitignore").read_text().strip().endswith("cache.json")
+    assert (mixed_repo.root / ".git" / "grokmap" / "cache.json").exists()
     second = scan_repo(mixed_repo.root, Config())
     assert {p: [(ln.lineno, ln.sha, ln.h) for ln in f.lines] for p, f in first.files.items()} == {
         p: [(ln.lineno, ln.sha, ln.h) for ln in f.lines] for p, f in second.files.items()

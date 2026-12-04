@@ -13,8 +13,9 @@ from pathlib import Path
 from grokmap import gitutil
 from grokmap.config import Config
 from grokmap.detect import Detector
+from grokmap.fsutil import UnsafePathError, safe_write
 
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 STATE_DIR = ".grokmap"
 _TRIVIAL = re.compile(r"^[\W_]{0,3}$")
 _WS = re.compile(r"\s+")
@@ -89,35 +90,45 @@ def parse_blame(porcelain: str) -> list[tuple[int, str, str]]:
     return out
 
 
+STATE_GITIGNORE = "# local files, safe to delete\ncache.json\n*.tmp\n"
+
+
 def _cache_path(root: Path) -> Path:
-    return root / STATE_DIR / "cache.json"
+    """The blame cache lives inside git's own directory, never in the working tree.
+
+    A repository can't plant files or links there by being cloned, and the cache can never be
+    committed, so neither a malicious checkout nor a pull request can feed grokmap a forged cache.
+    """
+    git_path = gitutil.run_git(["rev-parse", "--git-path", "grokmap/cache.json"], root, check=False).strip()
+    if not git_path:
+        return root / ".git" / "grokmap" / "cache.json"
+    p = Path(git_path)
+    return p if p.is_absolute() else root / p
+
+
+def _empty_cache() -> dict:
+    return {"version": CACHE_VERSION, "blame": {}, "commits": {}}
 
 
 def _load_cache(root: Path) -> dict:
     p = _cache_path(root)
-    if not p.exists():
-        return {"version": CACHE_VERSION, "blame": {}, "commits": {}}
     try:
+        if os.path.islink(p) or not p.is_file():
+            return _empty_cache()
         data = json.loads(p.read_text(encoding="utf-8"))
         if data.get("version") == CACHE_VERSION:
             return data
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):
         pass
-    return {"version": CACHE_VERSION, "blame": {}, "commits": {}}
+    return _empty_cache()
 
 
 def _save_cache(root: Path, data: dict) -> None:
-    state = root / STATE_DIR
+    p = _cache_path(root)
     try:
-        state.mkdir(exist_ok=True)
-        gi = state / ".gitignore"
-        if not gi.exists():
-            gi.write_text("# local cache, safe to delete\ncache.json\n", encoding="utf-8")
-        tmp = _cache_path(root).with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-        os.replace(tmp, _cache_path(root))
-    except OSError:
-        pass  # read-only checkout: caching is best-effort
+        safe_write(p, json.dumps(data, separators=(",", ":")), p.parent.parent)
+    except (OSError, UnsafePathError):
+        pass  # read-only checkout, or something odd in .git: caching is best-effort
 
 
 def text_files_at_head(root: Path) -> set[str]:
