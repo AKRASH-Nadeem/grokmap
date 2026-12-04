@@ -1,2 +1,8 @@
-.grokmap/ledger.jsonl merge=union
+* text=auto eol=lf
 *.bat text eol=crlf
+*.png binary
+*.gif binary
+*.ico binary
+.grokmap/ledger.jsonl merge=union
+site/study/data.json linguist-generated
+editors/vscode/package-lock.json linguist-generated -diff

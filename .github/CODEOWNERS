@@ -1,0 +1,6 @@
+# Everything is reviewed by the maintainer; these paths especially (they ship code or gate merges).
+*                     @Aadithya-kl
+/.github/workflows/   @Aadithya-kl
+/action.yml           @Aadithya-kl
+/server.json          @Aadithya-kl
+/.grokmap/            @Aadithya-kl

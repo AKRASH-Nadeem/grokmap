@@ -36,7 +36,7 @@ That gap has a name: **comprehension debt**, the difference between how much cod
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/report-dark.png">
-  <img src="docs/report-light.png" alt="Grok-map report: 35% comprehension debt, a bar of every line by who understands it, a weekly chart of who wrote the code, and a treemap of files colored by debt" width="820">
+  <img src="docs/report-light.png" alt="Grok-map report: 39% comprehension debt, a bar of every line by who understands it, a weekly chart of who wrote the code, and a treemap of files colored by debt" width="820">
 </picture>
 </p>
 
