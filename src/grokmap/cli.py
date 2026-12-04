@@ -53,7 +53,8 @@ def _user_path(root: Path, args, raw: str) -> str:
     """
     text = raw.replace("\\", "/")
     base = root if args.repo else Path.cwd()
-    full = Path(os.path.normpath(Path(text) if Path(text).is_absolute() or re.match(r"^[A-Za-z]:/", text) else base / text))
+    target = Path(text) if Path(text).is_absolute() or re.match(r"^[A-Za-z]:/", text) else base / text
+    full = Path(os.path.realpath(target))  # /tmp vs /private/tmp, symlinked home folders
     try:
         rel = os.path.relpath(full, root.resolve())
     except ValueError:  # another drive on Windows
