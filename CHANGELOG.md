@@ -15,6 +15,16 @@ Changes for 0.8.0. The ledger now means what it says: a result can only be recor
 - **Understanding follows renamed files** (`git mv`), as blame does.
 - `--method wrote` is gone: it turned any score into a pass. Old `wrote` records count as `review`. `pair` is documented.
 
+- **Scan correctness.**
+  - The blame cache is checked against history: an amend, a rebase, a squash merge or `git fetch --unshallow` re-blames what it touched instead of keeping the old answer. `--no-cache` ignores the cache but writes a fresh one, an unchanged repository doesn't rewrite it, and it's about half the size (each commit id stored once).
+  - **Shallow clones** say so: a warning on stderr, `"shallow": true` with a `warning` in JSON and MCP results, and lines older than the clone count as unknown instead of belonging to the commit at the cut. `check`, `badge` and `diff --max-unread` exit 2 there unless `--allow-shallow`.
+  - **Big first scans finish across runs:** work is saved every 200 files or 10 seconds and when the scan is stopped (Ctrl-C, SIGTERM, a timeout). `GROKMAP_JOBS` sets how many files are blamed at once (default: the usable CPUs, 2 to 16).
+  - Quiz briefs on files with uncommitted edits show the right lines, and an MCP result is recorded for exactly the lines the brief showed.
+  - `.git-blame-ignore-revs` and a new `ignore_commits` setting let blame look past formatting commits. The README now says attribution is last-touch.
+- **Excludes work like `.gitignore`:** `build/**` is the top-level `build` folder only, so `src/app/build/compiler.py` is scanned again; `**/node_modules/**` matches at any depth. `.gitmodules`, `.gitattributes` and minified files are skipped, and `status` says how many files were left out.
+- **Every setting is validated when it's read.** A wrong type, an impossible value, an unknown key or a bad regex is a clear error. `decay_days = 0` (never fades) is allowed in `config set`.
+- **`trend`** counts lines in the week or month of their author date (UTC), handles non-ASCII and renamed paths, and caches its history so later runs only read new commits.
+
 ### Fixed
 
 - Understanding is never recorded for an AI agent's identity. When git's user is, say, `noreply@anthropic.com`, `mark`, `quiz_brief` and `record_understanding` ask for the person's email instead.
