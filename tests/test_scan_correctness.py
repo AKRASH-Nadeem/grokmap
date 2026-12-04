@@ -283,7 +283,7 @@ def test_trend_uses_author_dates(repo):
 
 
 def test_trend_applies_excludes_to_non_ascii_paths_and_follows_renames(repo):
-    (repo.root / ".grokmap.toml").write_text('[grokmap]\nexclude = ["données/**"]\n')
+    (repo.root / ".grokmap.toml").write_text('[grokmap]\nexclude = ["données/**"]\n', encoding="utf-8")
     repo.write("données/x.py", "a = 1\nb = 2\n")
     repo.write("src/ok.py", "c = 3\n")
     repo.commit("add" + CLAUDE_TRAILER)
@@ -318,3 +318,9 @@ def test_people_can_be_shown_as_pseudonyms(mixed_repo, capsys):
     people = json.loads(capsys.readouterr().out)["total"]["people"]
     assert list(people) and all(p.startswith("person-") for p in people) and "priya@example.com" not in str(people)
     assert "priya@example.com" in (root / ".grokmap" / "ledger.jsonl").read_text()  # the ledger is unchanged
+
+
+def test_a_config_that_is_not_utf8_is_a_clear_error(repo):
+    (repo.root / ".grokmap.toml").write_bytes('[grokmap]\nexclude = ["données/**"]\n'.encode("cp1252"))
+    with pytest.raises(ConfigError, match="UTF-8"):
+        load_config(repo.root)

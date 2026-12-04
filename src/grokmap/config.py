@@ -147,6 +147,13 @@ CONFIG_OVERRIDE: Path | None = None  # --config-file: read settings from here in
 
 
 def load_config(root: Path) -> Config:
+    try:
+        return _load_config(root)
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"the settings file isn't UTF-8 text ({exc.reason} at byte {exc.start}); save it as UTF-8") from None
+
+
+def _load_config(root: Path) -> Config:
     data: dict = {}
     toml_path = root / ".grokmap.toml"
     pyproject = root / "pyproject.toml"
