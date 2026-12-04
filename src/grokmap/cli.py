@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import sys
 import webbrowser
 from pathlib import Path
@@ -38,9 +40,37 @@ def _progress(done: int, total: int) -> None:
 
 
 def _context(args):
-    root = gitutil.repo_root(Path(args.repo).resolve())
+    root = gitutil.repo_root(Path(args.repo or ".").resolve())
     cfg = load_config(root)
     return root, cfg
+
+
+def _user_path(root: Path, args, raw: str) -> str:
+    """A path the user typed, as a repository-relative path ("" for the whole repository).
+
+    Without -C, relative paths are relative to the current folder, as in git; with -C they are
+    relative to the repository root. Absolute paths must be inside the repository.
+    """
+    text = raw.replace("\\", "/")
+    base = root if args.repo else Path.cwd()
+    full = Path(os.path.normpath(Path(text) if Path(text).is_absolute() or re.match(r"^[A-Za-z]:/", text) else base / text))
+    try:
+        rel = os.path.relpath(full, root.resolve())
+    except ValueError:  # another drive on Windows
+        rel = ".."
+    if rel == ".." or rel.startswith("../") or rel.startswith("..\\"):
+        raise ValueError(f"{raw} is outside the repository at {root}")
+    rel = rel.replace("\\", "/")
+    return "" if rel == "." else rel
+
+
+def _user_spec(root: Path, args, raw: str) -> str:
+    """Like _user_path, keeping a trailing :10-40 line range."""
+    if ":" in raw:
+        path, r = raw.rsplit(":", 1)
+        if r and r.replace("-", "").replace(",", "").isdigit():
+            return f"{_user_path(root, args, path) or '.'}:{r}"
+    return _user_path(root, args, raw) or "."
 
 
 def _analyze(root, cfg, no_cache=False):
@@ -232,7 +262,11 @@ def cmd_quiz(args) -> int:
     diff_mode = bool(args.diff or args.staged or args.uncommitted)
     scan = None if diff_mode else scan_repo(root, cfg, progress=_progress)
     base = args.diff if args.diff and args.diff != "WORKTREE" else None
-    paths = [p.replace("\\", "/").removeprefix("./") for p in args.paths]
+    try:
+        paths = [_user_path(root, args, p) for p in args.paths]
+    except ValueError as exc:
+        print(f"grokmap quiz: {exc}", file=sys.stderr)
+        return 2
     if getattr(args, "critical", False):
         if not cfg.critical:
             print("grokmap quiz: no critical paths configured (grokmap critical PATH adds one)", file=sys.stderr)
@@ -252,7 +286,8 @@ def cmd_mark(args) -> int:
     root, cfg = _context(args)
     who = args.who or gitutil.current_user(root)
     try:
-        recs = mark(root, cfg, args.paths, args.score, args.method, who, args.lines, args.note or "")
+        specs = [_user_spec(root, args, p) for p in args.paths]
+        recs = mark(root, cfg, specs, args.score, args.method, who, args.lines, args.note or "")
     except (ValueError, FileNotFoundError) as exc:
         print(f"grokmap mark: {exc}", file=sys.stderr)
         return 2
@@ -268,11 +303,15 @@ def cmd_mark(args) -> int:
 
 def cmd_who(args) -> int:
     root, cfg = _context(args)
+    try:
+        path = _user_path(root, args, args.path or ".")
+    except ValueError as exc:
+        print(f"grokmap who: {exc}", file=sys.stderr)
+        return 2
     scan, res = _analyze(root, cfg)
-    path = args.path.replace("\\", "/").removeprefix("./").rstrip("/")
-    matches = [p for p in res.files if p == path or p.startswith(path + "/")]
+    matches = [p for p in res.files if not path or p == path or p.startswith(path + "/")]
     if not matches:
-        print(f"grokmap who: no scanned files under {path}")
+        print(f"grokmap who: no scanned files under {path or 'the repository'}")
         return 1
     from grokmap.score import Stats
 
@@ -291,11 +330,19 @@ def cmd_who(args) -> int:
 def cmd_critical(args) -> int:
     from grokmap.config import edit_list
 
-    root = gitutil.repo_root(Path(args.repo).resolve())
+    root = gitutil.repo_root(Path(args.repo or ".").resolve())
     globs = []
     for raw in args.paths:
-        p = raw.replace("\\", "/").removeprefix("./").rstrip("/")
-        globs.append(f"{p}/**" if (root / p).is_dir() and not p.endswith("/**") else p)
+        glob = raw.endswith("/**")
+        try:
+            p = _user_path(root, args, raw.removesuffix("/**")) if not any(c in raw for c in "*?[") or glob else raw
+        except ValueError as exc:
+            print(f"grokmap: {exc}", file=sys.stderr)
+            return 2
+        if not p:
+            print("grokmap: that's the whole repository; name the files or folders to change", file=sys.stderr)
+            return 2
+        globs.append(f"{p}/**" if glob or (root / p).is_dir() else p)
     try:
         path, updated = edit_list(root, "critical", globs, remove=args.remove)
     except ValueError as exc:
@@ -312,7 +359,7 @@ def cmd_critical(args) -> int:
 def cmd_config(args) -> int:
     from grokmap.config import SETTABLE, config_source, set_value
 
-    root = gitutil.repo_root(Path(args.repo).resolve())
+    root = gitutil.repo_root(Path(args.repo or ".").resolve())
     if args.action == "set":
         if len(args.values) != 2:
             print(f"usage: grokmap config set KEY VALUE   (KEY: {', '.join(SETTABLE)})", file=sys.stderr)
@@ -371,11 +418,19 @@ def cmd_progress(args) -> int:
 def cmd_ignore(args) -> int:
     from grokmap.config import add_excludes
 
-    root = gitutil.repo_root(Path(args.repo).resolve())
+    root = gitutil.repo_root(Path(args.repo or ".").resolve())
     globs = []
     for raw in args.paths:
-        p = raw.replace("\\", "/").removeprefix("./").rstrip("/")
-        globs.append(f"{p}/**" if (root / p).is_dir() and not p.endswith("/**") else p)
+        glob = raw.endswith("/**")
+        try:
+            p = _user_path(root, args, raw.removesuffix("/**")) if not any(c in raw for c in "*?[") or glob else raw
+        except ValueError as exc:
+            print(f"grokmap: {exc}", file=sys.stderr)
+            return 2
+        if not p:
+            print("grokmap: that's the whole repository; name the files or folders to change", file=sys.stderr)
+            return 2
+        globs.append(f"{p}/**" if glob or (root / p).is_dir() else p)
     try:
         path, updated = add_excludes(root, globs, remove=args.remove)
     except ValueError as exc:
@@ -396,7 +451,7 @@ def cmd_lines(args) -> int:
     root, cfg = _context(args)
     contents = sys.stdin.read() if args.stdin else None
     try:
-        data = file_lines(root, cfg, args.path, contents)
+        data = file_lines(root, cfg, _user_path(root, args, args.path), contents)
     except ValueError as exc:
         print(f"grokmap lines: {exc}", file=sys.stderr)
         return 2
@@ -433,7 +488,7 @@ def cmd_hook(args) -> int:
 
 
 def cmd_init(args) -> int:
-    root = gitutil.repo_root(Path(args.repo).resolve())
+    root = gitutil.repo_root(Path(args.repo or ".").resolve())
     cfg_path = root / ".grokmap.toml"
     if not cfg_path.exists():
         safe_write(cfg_path, DEFAULT_TOML, root)
@@ -475,7 +530,12 @@ def build_parser() -> argparse.ArgumentParser:
         description="Measure comprehension debt: AI-written code that nobody on the team has shown they understand.",
     )
     p.add_argument("--version", action="version", version=f"grokmap {__version__}")
-    p.add_argument("-C", "--repo", default=".", help="path inside the git repository (default: .)")
+    p.add_argument(
+        "-C",
+        "--repo",
+        default=None,
+        help="path inside the git repository (default: .); paths are then relative to the repository root",
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("status", help="summary of comprehension debt and the riskiest files")
@@ -546,7 +606,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_mark)
 
     s = sub.add_parser("who", help="who understands the AI-written code in a file or folder")
-    s.add_argument("path")
+    s.add_argument("path", nargs="?", default=".", help="file or folder (default: the current folder)")
     s.set_defaults(func=cmd_who)
 
     s = sub.add_parser("critical", help="mark files or folders as critical paths (adds them to critical in .grokmap.toml)")

@@ -192,3 +192,29 @@ def test_understanding_follows_a_renamed_file(repo):
     assert evaluate(scan, load_ledger(repo.root), cfg).files["g.py"].unread == 0
     assert {e["state"] for e in file_lines(repo.root, cfg, "g.py")["lines"]} == {"understood"}
     assert build_targets(repo.root, cfg, "p@x.io", scan, ["g.py"], None, False, False) == []
+
+
+def test_cli_paths_are_relative_to_the_current_folder(mixed_repo, monkeypatch, capsys):
+    root = mixed_repo.root
+    monkeypatch.chdir(root / "src")
+    assert main(["mark", "ai.py:1-3", "--score", "1", "--who", "p@x.io"]) == 0
+    assert {r.path for r in load_ledger(root)} == {"src/ai.py"}
+    assert main(["mark", str(root / "src" / "bot.py"), "--score", "1", "--who", "p@x.io"]) == 0
+    assert {r.path for r in load_ledger(root)} == {"src/ai.py", "src/bot.py"}  # absolute paths too
+    capsys.readouterr()
+
+    assert main(["lines", "ai.py", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["path"] == "src/ai.py"
+    assert main(["quiz", "ai.py", "--format", "json"]) == 0
+    assert [t["path"] for t in json.loads(capsys.readouterr().out)["targets"]] == ["src/ai.py"]
+    assert main(["who", "."]) == 0
+    assert "no scanned files" not in capsys.readouterr().out
+    assert main(["ignore", "human.py"]) == 0
+    assert '"src/human.py"' in (root / ".grokmap.toml").read_text()
+    assert main(["critical", "ai.py"]) == 0
+    assert '"src/ai.py"' in (root / ".grokmap.toml").read_text()
+    # outside the repository is an error, not a leaked absolute path
+    assert main(["mark", "../../elsewhere.py", "--score", "1", "--who", "p@x.io"]) == 2
+    assert "outside the repository" in capsys.readouterr().err
+    # with -C, paths stay relative to the repository root
+    assert main(["-C", str(root), "lines", "src/ai.py", "--json"]) == 0

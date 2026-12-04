@@ -274,7 +274,8 @@ async function quizBrief(arg?: vscode.Uri | string): Promise<void> {
       void vscode.window.showInformationMessage(`Grok-map: ${info.note ?? tr("this file is not tracked.")}`);
       return;
     }
-    const brief = await run(["quiz", info.path], cwd);
+    // -C keeps info.path relative to the repository root, whatever folder the file is in
+    const brief = await run(["-C", cwd, "quiz", info.path], cwd);
     await vscode.env.clipboard.writeText(brief);
     const shown = await vscode.workspace.openTextDocument({ language: "markdown", content: brief });
     await vscode.window.showTextDocument(shown, { viewColumn: vscode.ViewColumn.Beside, preview: true });
