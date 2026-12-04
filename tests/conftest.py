@@ -44,6 +44,21 @@ class Repo:
         return self.git("rev-parse", "HEAD").strip()
 
 
+@pytest.fixture(autouse=True)
+def _isolate_git(tmp_path_factory, monkeypatch):
+    """Every test sees an empty global and system git config, so a developer's own settings
+    (colour, signing, autocrlf, filters) can't change results."""
+    empty = tmp_path_factory.mktemp("gitconfig") / "config"
+    empty.write_text("")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_EXTERNAL_DIFF", "GROKMAP_AGENT"):
+        monkeypatch.delenv(var, raising=False)
+    from grokmap import gitutil
+
+    getattr(gitutil, "_filter_cache", {}).clear()
+
+
 @pytest.fixture
 def repo(tmp_path) -> Repo:
     return Repo(tmp_path / "repo")

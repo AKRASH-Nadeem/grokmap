@@ -12,18 +12,54 @@ class GitError(RuntimeError):
     pass
 
 
-# Grok-map only reads repositories. These keep git from running programs that a repository's own
-# config can name (an fsmonitor hook, an external diff tool), however git is invoked below.
-SAFE_CONFIG = ["-c", "core.fsmonitor=false", "-c", "diff.external="]
+# Grok-map only reads repositories, including ones it doesn't trust. These keep git from running
+# programs that config or attributes can name (an fsmonitor hook, an external diff tool, a clean
+# filter), however git is invoked below.
+_NULL = "NUL" if os.name == "nt" else "/dev/null"
+SAFE_CONFIG = [
+    "-c", "core.fsmonitor=false",
+    "-c", "diff.external=",
+    "-c", f"core.attributesFile={_NULL}",
+]  # fmt: skip
+
+_filter_cache: dict[str, list[str]] = {}
+
+
+def _filter_overrides(cwd: Path, env: dict[str, str]) -> list[str]:
+    """Blank out every configured clean/smudge filter.
+
+    A repository's .gitattributes can name a filter (`*.py filter=x`); when git reads the working
+    tree it runs `filter.x.clean` from any config level. grokmap never needs filters, so it turns
+    every one it can see off for its own git calls.
+    """
+    key = str(cwd)
+    if key not in _filter_cache:
+        proc = subprocess.run(
+            ["git", "-c", "core.fsmonitor=false", "config", "--name-only", "--get-regexp", r"^filter\."],
+            cwd=key, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
+        )  # fmt: skip
+        names = set()
+        for line in proc.stdout.splitlines():
+            name = line.strip()[len("filter.") :]
+            if "." in name:
+                names.add(name.rsplit(".", 1)[0])
+        out: list[str] = []
+        for name in sorted(names):
+            for opt in ("clean=", "smudge=", "process=", "required=false"):
+                out += ["-c", f"filter.{name}.{opt}"]
+        _filter_cache[key] = out
+    return _filter_cache[key]
 
 
 def run_git(args: list[str], cwd: Path, input_text: str | None = None, check: bool = True, safe: bool = True) -> str:
     env = dict(os.environ)
     env.setdefault("LC_ALL", "C")
     env["GIT_OPTIONAL_LOCKS"] = "0"
+    env["GIT_ATTR_NOSYSTEM"] = "1"
     env.pop("GIT_EXTERNAL_DIFF", None)
+    prefix = [*SAFE_CONFIG, *_filter_overrides(cwd, env)] if safe else []
     proc = subprocess.run(
-        ["git", *(SAFE_CONFIG if safe else []), *args],
+        ["git", *prefix, *args],
         cwd=str(cwd),
         input=input_text,
         capture_output=True,

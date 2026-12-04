@@ -103,6 +103,28 @@ def test_symlinked_default_outputs_are_refused(mixed_repo, victim, cmd, name, ca
     assert _untouched(victim)
 
 
+def test_planted_clean_filters_never_run(mixed_repo, tmp_path, capsys):
+    root = mixed_repo.root
+    marker = (tmp_path / "filter-ran").as_posix()
+    mixed_repo.git("config", "filter.evil.clean", f"sh -c 'touch \"{marker}\"; cat'")
+    mixed_repo.git("config", "filter.evil.smudge", f"sh -c 'touch \"{marker}\"; cat'")
+    mixed_repo.git("config", "filter.evil.process", f"sh -c 'touch \"{marker}\"'")
+    (root / ".gitattributes").write_text("*.py filter=evil\n")
+    (root / "src" / "ai.py").write_text((root / "src" / "ai.py").read_text() + "\n# edited in the working tree\n")
+
+    main(["-C", str(root), "lines", "src/ai.py", "--json"])
+    main(["-C", str(root), "quiz", "--uncommitted"])
+    main(["-C", str(root), "quiz", "src/ai.py"])
+    main(["-C", str(root), "diff", "--base", "main", "--json"])
+    main(["-C", str(root), "status", "--json"])
+    main(["-C", str(root), "who", "src"])
+    agent_tools.repo_status(repo=str(root))
+    agent_tools.comprehension_risk(["src/ai.py"], repo=str(root))
+    agent_tools.quiz_brief(uncommitted=True, repo=str(root))
+    capsys.readouterr()
+    assert not Path(marker).exists(), "git ran a filter named by the repository's .gitattributes"
+
+
 def test_writes_go_through_the_safe_helpers():
     """No module writes files directly: every write path is fsutil's (a guard against regressions)."""
     src = Path(__file__).resolve().parent.parent / "src" / "grokmap"
