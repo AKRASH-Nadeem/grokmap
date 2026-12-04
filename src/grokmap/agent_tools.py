@@ -191,6 +191,11 @@ def quiz_brief(
     }
 
 
+def _clean(text: str | None, limit: int) -> str:
+    """Agent-supplied text for the ledger: printable characters only, and a sane length."""
+    return "".join(c for c in (text or "") if c.isprintable()).strip()[:limit]
+
+
 def record_understanding(
     paths: list[str],
     score: float,
@@ -203,7 +208,8 @@ def record_understanding(
     if method not in METHODS:
         raise ValueError(f"method must be one of {', '.join(METHODS)}")
     root, cfg = _root(repo)
-    who = who or gitutil.current_user(root)
+    who = _clean(who, 200) or gitutil.current_user(root)
+    note = _clean(note, 500)
     specs = []
     for raw in paths:
         if ":" in raw and raw.rsplit(":", 1)[1].replace("-", "").replace(",", "").isdigit():

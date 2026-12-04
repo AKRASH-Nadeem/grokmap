@@ -159,6 +159,16 @@ def test_status_markdown_escapes_repository_names(mixed_repo, capsys):
     assert "@octocat" not in bare and "@everyone" not in bare and "[link](e)" not in bare
 
 
+def test_mcp_record_fields_are_cleaned_and_capped(mixed_repo):
+    root = mixed_repo.root
+    out = agent_tools.record_understanding(
+        ["src/ai.py"], 1.0, who="pri\x1b[31mya@example.com" + "x" * 500, note="n\x00ote" * 400, repo=str(root)
+    )
+    assert "\x1b" not in out["who"] and len(out["who"]) <= 200
+    rec = json.loads((root / ".grokmap" / "ledger.jsonl").read_text().splitlines()[-1])
+    assert "\x00" not in rec.get("note", "") and len(rec.get("note", "")) <= 500
+
+
 def test_writes_go_through_the_safe_helpers():
     """No module writes files directly: every write path is fsutil's (a guard against regressions)."""
     src = Path(__file__).resolve().parent.parent / "src" / "grokmap"
@@ -172,4 +182,3 @@ def test_writes_go_through_the_safe_helpers():
                 offenders.append(f"{py.name}: {needle}")
     assert offenders == [], offenders
     assert sys.version_info >= (3, 11)
-
