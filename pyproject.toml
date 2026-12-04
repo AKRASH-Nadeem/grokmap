@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "grokmap"
-version = "0.7.4"
+version = "0.8.0"
 description = "Measure comprehension debt: the AI-written code in your repo that nobody understands."
 dynamic = ["readme"]
 license = "MIT"

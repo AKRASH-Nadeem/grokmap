@@ -194,7 +194,7 @@ runs:
       env:
         BASE: ${{ github.base_ref }}
         MAX_UNREAD_CRITICAL: ${{ inputs.max-unread-critical }}
-      run: grokmap diff --base "origin/$BASE" --max-unread-critical "$MAX_UNREAD_CRITICAL"
+      run: grokmap $GROKMAP_FLAGS diff --base "origin/$BASE" --max-unread-critical "$MAX_UNREAD_CRITICAL"
 
     - name: Publish the README badge
       if: inputs.badge == 'true' && github.event_name != 'pull_request'

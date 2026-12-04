@@ -2,7 +2,21 @@
 
 ## Unreleased
 
-Changes for 0.8.0. The ledger now means what it says: a result can only be recorded for code someone was actually quizzed on, by a person, for the lines they saw.
+## [0.8.0] - 2026-12-05
+
+The ledger now means what it says: a result can only be recorded for code someone was actually quizzed on, by a person, for the lines they saw. Scans follow history, detection matches agents rather than first names, CI gates use the base branch's ledger, and there are new team features.
+
+### Added
+
+- **`grokmap tour`**: a one-command look at a repository you don't know: how much is AI-written, by which agents, where the unchecked code is, and what to read first. It writes nothing.
+- **`grokmap digest`**: what changed this week (new AI-written code, what the team checked, the understood share, what's still unchecked and who owns it), as Markdown for a team update.
+- **Owners**: `[grokmap.owners]` maps paths to people; `who`, `status --json`, the digest and the MCP tools say whether a path's owners have checked its AI code.
+- **`diff --max-unread-critical N`** gates pull requests on unchecked AI lines in critical paths only (also an Action input).
+- **`grokmap hook install --trailer`** adds an `Assisted-by: <agent>` trailer to commits made by Claude Code (or with `GROKMAP_AGENT` set), so agent commits are detected even when the agent doesn't add a trailer itself.
+- **`quiz --level hard`** asks about failure modes, trust boundaries and interactions, and grades strictly.
+- **`grokmap init --ci`** also adds a GitHub workflow (PR comments, badge, weekly digest). **`badge --json`** writes a shields.io endpoint.
+- **`trend --commits [--first-parent]`** counts AI-marked commits, or merged changes, instead of lines.
+- **Neovim plugin** (`editors/nvim`): sign-column colours, hover, quiz, statusline and a health check.
 
 ### Changed
 
