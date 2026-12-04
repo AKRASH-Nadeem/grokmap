@@ -1,6 +1,8 @@
 name: extension
 
 # Ships the VS Code extension for a release tag:
+#   0. wait until the Python release (release.yml, which runs the full CI suite first) is on PyPI,
+#      then run the extension's own tests against that CLI
 #   1. build the .vsix and attach it to the GitHub release
 #   2. publish to the VS Code Marketplace with Trusted Publishing (OIDC, no token);
 #      needs a Trusted Publishing policy on the "aadithya-kl" publisher for this workflow
@@ -41,7 +43,24 @@ jobs:
         run: |
           v="$(node -p "require('./package.json').version")"
           test "v$v" = "$TAG" || { echo "package.json says $v, tag is $TAG"; exit 1; }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Wait until PyPI serves grokmap ${{ env.TAG }} (only a tested release gets there)
+        run: |
+          v="${TAG#v}"
+          for i in $(seq 1 90); do
+            if curl -fsS "https://pypi.org/pypi/grokmap/$v/json" > /dev/null; then echo "available"; exit 0; fi
+            sleep 20
+          done
+          echo "grokmap $v is not on PyPI: the Python release failed or is still running" && exit 1
+      - run: python -m pip install "grokmap==${TAG#v}"
+      - run: python ../../scripts/make_demo.py "$RUNNER_TEMP/demo" --with-ledger
       - run: npm ci
+      - run: npm test
+        env:
+          GROKMAP_TEST_REPO: ${{ runner.temp }}/demo
+          GROKMAP_TEST_FILE: src/shopcart/payments/client.py
       - run: npm run compile && npx vsce package --no-dependencies -o "grokmap-${TAG#v}.vsix"
       - name: Attach the extension to the GitHub release
         env:
@@ -50,9 +69,11 @@ jobs:
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes ""
           gh release upload "$TAG" grokmap-*.vsix --clobber
       - name: Publish to the VS Code Marketplace (Trusted Publishing)
+        id: marketplace
         run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath grokmap-*.vsix --skip-duplicate
       - name: Publish to Open VSX
-        if: always()
+        # also when only the Marketplace step failed, but never after a failed test or build
+        if: success() || steps.marketplace.outcome == 'failure'
         env:
           # Open VSX only allows Trusted Publishing once the namespace is claimed and a first
           # version exists, so the first publishes use the OVSX_PAT secret. Delete the secret
