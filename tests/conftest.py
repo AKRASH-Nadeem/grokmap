@@ -52,7 +52,18 @@ def _isolate_git(tmp_path_factory, monkeypatch):
     empty.write_text("")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
-    for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_EXTERNAL_DIFF", "GROKMAP_AGENT"):
+    home = tmp_path_factory.mktemp("home")  # nothing a test does can touch the developer's ~ or global hooks
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    for var in (
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_EXTERNAL_DIFF",
+        "GROKMAP_AGENT",
+        "GROKMAP_HOOK_ALLOW",
+        "GROKMAP_JOBS",
+    ):
         monkeypatch.delenv(var, raising=False)
     from grokmap import gitutil
 

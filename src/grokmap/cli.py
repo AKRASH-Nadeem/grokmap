@@ -555,7 +555,7 @@ def cmd_hook(args) -> int:
 
     root, cfg = _context(args)
     if args.action == "install":
-        ok, msg = hook.install(root, block=args.block, force=args.force)
+        ok, msg = hook.install(root, block=args.block, force=args.force, global_hooks=args.global_hooks)
     elif args.action == "uninstall":
         ok, msg = hook.uninstall(root)
     else:  # run: called by git with <remote-name> <remote-url> and ref updates on stdin
@@ -723,6 +723,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("action", choices=("install", "uninstall", "run"))
     s.add_argument("--block", action="store_true", help="block the push instead of only reminding (bypass with --no-verify)")
     s.add_argument("--force", action="store_true", help="replace an existing pre-push hook not written by grokmap")
+    s.add_argument(
+        "--global-hooks", action="store_true", help="install even though core.hooksPath (global) points every repository there"
+    )
     s.add_argument("remote", nargs="?", help=argparse.SUPPRESS)
     s.add_argument("url", nargs="?", help=argparse.SUPPRESS)
     s.set_defaults(func=cmd_hook)

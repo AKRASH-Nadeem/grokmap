@@ -18,6 +18,12 @@ MARKER = "# grokmap pre-push hook"
 ZERO = "0" * 40
 
 
+def hooks_path_origin(root: Path) -> str | None:
+    """Where core.hooksPath is set (local, global, system...), or None when it isn't."""
+    out = gitutil.run_git(["config", "--show-scope", "--get", "core.hooksPath"], root, check=False).strip()
+    return out.split("\t", 1)[0] if out else None
+
+
 def hooks_dir(root: Path) -> Path:
     configured = gitutil.run_git(["config", "--get", "core.hooksPath"], root, check=False).strip()
     if configured:
@@ -33,16 +39,35 @@ def _python() -> str:
 
 
 def script(block: bool) -> str:
-    mode = "--block" if block else ""
+    mode = " --block" if block else ""
+    # The Python that installed the hook can disappear (a uv or pipx cache cleaned up), so fall back to
+    # `grokmap` on PATH, and in reminder mode never fail a push because the tool is missing.
+    missing = "exit 1" if block else "exit 0"
     return (
         "#!/bin/sh\n"
         f"{MARKER} (installed by `grokmap hook install`; remove with `grokmap hook uninstall`)\n"
+        f'PY="{_python()}"\n'
         # flags before the positionals: argparse before Python 3.12 can't mix them
-        f'exec "{_python()}" -m grokmap hook {mode} run "$@"\n'.replace("  ", " ")
+        f'[ -x "$PY" ] && exec "$PY" -m grokmap hook{mode} run "$@"\n'
+        f'command -v grokmap >/dev/null 2>&1 && exec grokmap hook{mode} run "$@"\n'
+        'echo "grokmap hook: grokmap is not installed any more; skipping (grokmap hook uninstall removes this hook)" >&2\n'
+        f"{missing}\n"
     )
 
 
-def install(root: Path, block: bool = False, force: bool = False) -> tuple[bool, str]:
+def _in_tool_cache() -> bool:
+    """Running from a uv or pipx cache, whose Python can be deleted at any time."""
+    prefix = Path(sys.prefix).as_posix().lower()
+    return any(part in prefix for part in ("/uv/", "/.cache/uv", "/pipx/", "uv/archive", "uv\\cache"))
+
+
+def install(root: Path, block: bool = False, force: bool = False, global_hooks: bool = False) -> tuple[bool, str]:
+    origin = hooks_path_origin(root)
+    if origin in ("global", "system") and not global_hooks:
+        return False, (
+            f"core.hooksPath is set in your {origin} git config ({hooks_dir(root)}), so a hook there runs for every "
+            "repository that uses it. Re-run with --global-hooks if that's what you want."
+        )
     d = hooks_dir(root)
     d.mkdir(parents=True, exist_ok=True)
     path = d / "pre-push"
@@ -52,7 +77,13 @@ def install(root: Path, block: bool = False, force: bool = False) -> tuple[bool,
         return False, f"{path} already exists and was not written by grokmap. Re-run with --force to replace it."
     safe_write(path, script(block), d, mode=0o755)
     how = "blocks the push" if block else "prints a reminder (the push still goes through)"
-    return True, f"Installed {path}. Before each push it {how} when you push AI-written lines nobody has checked."
+    msg = f"Installed {path}. Before each push it {how} when you push AI-written lines nobody has checked."
+    if _in_tool_cache():
+        msg += (
+            " Note: grokmap is running from a uv/pipx cache; if that cache is cleaned, the hook uses `grokmap` on PATH, "
+            "or skips with a message. `pip install grokmap` (or `uv tool install grokmap`) makes it permanent."
+        )
+    return True, msg
 
 
 def uninstall(root: Path) -> tuple[bool, str]:
@@ -105,7 +136,8 @@ def check_push(root: Path, cfg: Config, remote: str | None, updates: list[tuple[
         for f in sorted(delta.files, key=lambda f: -f.unread)[:5]:
             if f.unread:
                 lines.append(f"  {f.path}: {f.unread} unread")
-        lines.append(f"Ask your coding agent to run `grokmap quiz --diff {base}` and quiz you, or push with --no-verify.")
+        short = base[:10] if len(base) == 40 else base
+        lines.append(f"Ask your coding agent to run `grokmap quiz --diff {short}` and quiz you.")
         return delta.unread, lines
     return 0, []
 
