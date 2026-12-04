@@ -37,6 +37,9 @@ jobs:
           mkdir -p _site/demo
           cp -r site/. _site/
           rm -f _site/study/template.html
+          # images live once, in docs/: the site gets the current ones
+          cp docs/demo.gif docs/report-light.png docs/report-dark.png docs/social-preview.png docs/vscode-panel.png _site/
+          sed -i "s|<lastmod>[^<]*</lastmod>|<lastmod>$(git log -1 --format=%cs)</lastmod>|g" _site/sitemap.xml
           grokmap -C "$RUNNER_TEMP/demo" report -o _site/demo/index.html --name shopcart \
             --note "Live demo of grokmap on a small fake shop written mostly by AI agents. Hover anything; click folders to zoom. github.com/Aadithya-kl/grokmap"
           grokmap -C "$RUNNER_TEMP/demo" badge -o _site/demo/badge.svg

@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Grok-map · __GROKMAP_TITLE__</title>
+<meta name="description" content="__GROKMAP_SUMMARY__">
 <style>
 .viz-root {
   color-scheme: light;
   --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
   --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
   --human: #c9ced6; --understood: #0aac23; --fading: #fbb315; --skimmed: #f18a59; --unread: #dc3c3d;
-  --d0: #fbe9e7; --d1: #f7c4bd; --d2: #ee8f84; --d3: #dc3c3d; --d4: #a31d22;
+  --d0: #fbe9e7; --d1: #f7c4bd; --d2: #ee8f84; --d3: #c8302f; --d4: #a31d22;
   --d-none: #e6e9ee; --d-ok: #cdeed3; --accent: #257de0;
 }
 @media (prefers-color-scheme: dark) {
@@ -35,7 +36,8 @@
 html, body { margin: 0; }
 body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 .viz-root { background: var(--page); color: var(--ink); min-height: 100vh; padding: 28px 20px 48px; }
-.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.grid2 > .card { min-width: 0; overflow-x: auto; }
 header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .brand b { font-size: 15px; letter-spacing: .02em; }
@@ -58,11 +60,12 @@ button.theme { background: var(--surface); color: var(--ink); border: 1px solid 
 .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; }
 .ico { width: 14px; height: 14px; flex: none; }
 .crumbs { display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; margin-bottom: 10px; }
-.crumbs a { color: var(--accent); cursor: pointer; text-decoration: none; }
-.crumbs a:hover { text-decoration: underline; }
+.crumbs button { color: #1f6fd1; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; }
+.cell:focus-visible, .frame .lbl:focus-visible, .crumbs button:focus-visible { outline: 2px solid #1f6fd1; outline-offset: -2px; }
+.crumbs button:hover { text-decoration: underline; }
 .crumbs span { color: var(--ink-2); }
 .tm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
-.scale { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+.scale { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
 .scale .steps { display: flex; gap: 2px; }
 .scale .steps i { width: 26px; height: 10px; display: block; }
 .scale .steps i:first-child { border-radius: 3px 0 0 3px; } .scale .steps i:last-child { border-radius: 0 3px 3px 0; }
@@ -70,7 +73,7 @@ button.theme { background: var(--surface); color: var(--ink); border: 1px solid 
 .cell { position: absolute; border: 2px solid var(--surface); border-radius: 6px; overflow: hidden; padding: 6px 8px; font-size: 12px; line-height: 1.25; cursor: default; }
 .cell.dir { cursor: zoom-in; }
 .cell .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cell .pc { opacity: .85; font-variant-numeric: tabular-nums; }
+.cell .pc { font-variant-numeric: tabular-nums; }
 .cell.dir .nm::after { content: " /"; opacity: .6; }
 .cell:hover { outline: 2px solid var(--ink); outline-offset: -2px; z-index: 2; }
 .frame { position: absolute; border-radius: 6px; background: var(--surface); }
@@ -86,7 +89,7 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th { text-align: left; color: var(--ink-2); font-weight: 500; padding: 8px 10px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
 td { padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-td.path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; word-break: break-all; }
+td.path { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; min-width: 14ch; word-break: normal; overflow-wrap: anywhere; }
 .mini { display: flex; gap: 2px; height: 10px; width: 140px; border-radius: 3px; overflow: hidden; }
 .mini span { display: block; height: 100%; }
 .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--ring); font-size: 12px; margin: 1px 2px 1px 0; white-space: nowrap; }
@@ -110,11 +113,12 @@ footer code { font-size: 12px; }
 </style>
 </head>
 <body>
+<!--__GROKMAP_NOSCRIPT__-->
 <div class="viz-root">
 <div class="wrap">
   <header>
     <div><div class="brand"><b>Grok-map</b><h1 id="repo"></h1><span class="meta" id="meta"></span></div><div class="note" id="note" hidden></div></div>
-    <button class="theme" id="theme" type="button" aria-label="Toggle light and dark theme">Theme: auto</button>
+    <button class="theme" id="theme" type="button" aria-live="polite">Theme: auto</button>
   </header>
 
   <section class="hero">
@@ -149,7 +153,7 @@ footer code { font-size: 12px; }
       <div class="scale" aria-hidden="true"><span>no AI code</span><i class="sw" style="background:var(--d-none)"></i><span style="margin-left:8px">AI, all understood</span><i class="sw" style="background:var(--d-ok)"></i><span style="margin-left:8px">debt &gt;0%</span><span class="steps"><i style="background:var(--d0)"></i><i style="background:var(--d1)"></i><i style="background:var(--d2)"></i><i style="background:var(--d3)"></i><i style="background:var(--d4)"></i></span><span>75%+</span></div>
     </div>
     <nav class="crumbs" id="crumbs" aria-label="Folder path"></nav>
-    <div id="treemap" role="img" aria-label="Treemap of files colored by comprehension debt"></div>
+    <div id="treemap" role="group" aria-label="Treemap of files colored by comprehension debt. Tab to a box for its numbers; Enter opens a folder."></div>
   </section>
 
   <section class="card">
@@ -344,10 +348,22 @@ function leafCell(el, n, r) {
   if (r.w > 46 && r.h > 22) d.innerHTML = `<div class="nm">${esc(n.name)}</div>` + (r.h > 40 && r.w > 70 ? `<div class="pc">${n.ai ? p1(pct(n.d, n.n)) + " debt" : "no AI"}</div>` : "");
   d.addEventListener("mousemove", e => showTip(e, nodeTip(n)));
   d.addEventListener("mouseleave", hideTip);
+  focusable(d, n, n.dir ? () => zoomTo(n) : null);
   if (n.dir) d.addEventListener("click", () => zoomTo(n));
   el.appendChild(d);
 }
 function zoomTo(n) { hideTip(); current = n; trail.push(n); drawAll(); }
+// keyboard and screen readers: every box can be focused, says what it is, and shows its numbers on focus
+function focusable(el, n, open) {
+  el.tabIndex = 0;
+  el.setAttribute("role", open ? "button" : "img");
+  el.setAttribute("aria-label", `${n.path || n.name}${n.dir ? "/" : ""}: ${n.ai ? p1(pct(n.d, n.n)) + " comprehension debt" : "no AI code"}, ${fmt(n.n)} lines`);
+  el.addEventListener("focus", () => { const b = el.getBoundingClientRect(); showTip({ clientX: b.left + 8, clientY: b.bottom }, nodeTip(n)); });
+  el.addEventListener("blur", hideTip);
+  if (open) el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+}
+// a tap elsewhere closes a tooltip opened by a tap
+document.addEventListener("pointerdown", e => { if (!e.target.closest(".cell, .frame .lbl, #bar span")) hideTip(); });
 // lay out a folder's children; folders big enough get their own labelled frame with files inside
 function layout(el, node, x, y, w, h, depth) {
   const kids = [...node.children.values()].filter(c => c.n > 0).sort((a, b) => b.n - a.n);
@@ -364,6 +380,7 @@ function layout(el, node, x, y, w, h, depth) {
       lbl.addEventListener("mousemove", e => showTip(e, nodeTip(n)));
       lbl.addEventListener("mouseleave", hideTip);
       lbl.addEventListener("click", () => zoomTo(n));
+      focusable(lbl, n, () => zoomTo(n));
       f.appendChild(lbl);
       el.appendChild(f);
       layout(el, n, r.x + 2, r.y + 20, r.w - 4, r.h - 22, depth + 1);
@@ -380,8 +397,8 @@ function drawTreemap() {
 }
 function drawCrumbs() {
   $("crumbs").innerHTML = trail.map((n, i) => i === trail.length - 1
-    ? `<span>${esc(n.name)}</span>` : `<a data-i="${i}">${esc(n.name)}</a><span>/</span>`).join("");
-  $("crumbs").querySelectorAll("a").forEach(a => a.addEventListener("click", () => { trail.length = +a.dataset.i + 1; current = trail[trail.length - 1]; drawAll(); }));
+    ? `<span aria-current="location">${esc(n.name)}</span>` : `<button type="button" data-i="${i}">${esc(n.name)}</button><span>/</span>`).join("");
+  $("crumbs").querySelectorAll("button").forEach(a => a.addEventListener("click", () => { trail.length = +a.dataset.i + 1; current = trail[trail.length - 1]; drawAll(); }));
 }
 function drawAll() { drawCrumbs(); drawTreemap(); }
 
@@ -418,7 +435,7 @@ function drawSide() {
 }
 $("q").addEventListener("input", drawFiles);
 $("all").addEventListener("change", drawFiles);
-$("foot").innerHTML = `How this is measured: each meaningful line at HEAD is traced with <code>git blame</code> to the commit that wrote it. Commits carrying an AI agent's marker (for example a <code>Co-Authored-By: Claude</code> trailer, a Copilot or Cursor bot author) count as AI-written. A line counts as understood when someone passed a <code>grokmap quiz</code> on it; if the line changes later, it needs understanding again. Understanding older than the decay window counts as fading. Debt = unread lines + half of skimmed and fading lines, divided by all lines.`;
+$("foot").innerHTML = `How this is measured: each meaningful line at HEAD is traced with <code>git blame</code> to the commit that wrote it. Commits carrying an AI agent's marker (for example a <code>Co-Authored-By: Claude</code> trailer, a Copilot or Cursor bot author) count as AI-written. A line counts as understood when someone passed a <code>grokmap quiz</code> on it; if the line changes later, it needs understanding again. Understanding older than the decay window counts as fading. Debt = unread lines + half of skimmed and fading lines, divided by all lines. <br>Made with <a href="https://github.com/Aadithya-kl/grokmap">Grok-map</a> <a href="https://github.com/Aadithya-kl/grokmap/releases/tag/v${esc(DATA.version || "")}">${esc(DATA.version || "")}</a>${DATA.home ? ` · <a href="${esc(DATA.home)}">Home</a>` : ""}.`;
 
 // ---------- trend ----------
 function drawTrend() {
