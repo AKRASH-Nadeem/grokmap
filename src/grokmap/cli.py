@@ -11,10 +11,11 @@ from pathlib import Path
 from grokmap import __version__, gitutil, prdiff, trend
 from grokmap.badge import render_badge
 from grokmap.config import DEFAULT_TOML, load_config
+from grokmap.fsutil import UnsafePathError, safe_append, safe_write
 from grokmap.ledger import METHODS, ledger_path, load_ledger
 from grokmap.quiz import build_targets, mark, render_json, render_markdown, truncate
 from grokmap.report import render_report, write_report
-from grokmap.scan import scan_repo
+from grokmap.scan import STATE_GITIGNORE, scan_repo
 from grokmap.score import evaluate
 
 ROW = "{:<52} {:>7} {:>7} {:>7} {:>7}"
@@ -139,7 +140,8 @@ def cmd_report(args) -> int:
     scan, res = _analyze(root, cfg, args.no_cache)
     out = Path(args.output) if args.output else root / "grokmap-report.html"
     by, buckets = trend.collect(root, cfg)
-    write_report(out, render_report(scan, res, args.name or root.name, trend.to_json(by, buckets), args.note))
+    html = render_report(scan, res, args.name or root.name, trend.to_json(by, buckets), args.note)
+    write_report(out, html, None if args.output else root)
     print(f"grokmap: wrote {out}")
     if args.open:
         webbrowser.open(out.resolve().as_uri())
@@ -191,7 +193,7 @@ def cmd_badge(args) -> int:
     _, res = _analyze(root, cfg, args.no_cache)
     svg = render_badge(res.total.debt_pct, res.total.ai, args.label)
     out = Path(args.output) if args.output else root / "grokmap-badge.svg"
-    out.write_text(svg, encoding="utf-8")
+    safe_write(out, svg, None if args.output else root)
     print(f"grokmap: wrote {out} ({res.total.debt_pct:.0f}% comprehension debt)")
     return 0
 
@@ -430,21 +432,20 @@ def cmd_init(args) -> int:
     root = gitutil.repo_root(Path(args.repo).resolve())
     cfg_path = root / ".grokmap.toml"
     if not cfg_path.exists():
-        cfg_path.write_text(DEFAULT_TOML, encoding="utf-8")
+        safe_write(cfg_path, DEFAULT_TOML, root)
         print(f"grokmap: wrote {cfg_path.name}")
     else:
         print(f"grokmap: {cfg_path.name} already exists, left it alone")
     state = root / ".grokmap"
-    state.mkdir(exist_ok=True)
-    (state / ".gitignore").write_text("# local cache, safe to delete\ncache.json\n", encoding="utf-8")
+    safe_write(state / ".gitignore", STATE_GITIGNORE, root)
     ledger = ledger_path(root)
     if not ledger.exists():
-        ledger.write_text("", encoding="utf-8")
+        safe_append(ledger, "", root)
     ga = root / ".gitattributes"
     line = ".grokmap/ledger.jsonl merge=union"
     existing = ga.read_text(encoding="utf-8") if ga.exists() else ""
     if line not in existing:
-        ga.write_text(existing + ("" if existing.endswith("\n") or not existing else "\n") + line + "\n", encoding="utf-8")
+        safe_write(ga, existing + ("" if existing.endswith("\n") or not existing else "\n") + line + "\n", root)
         print("grokmap: added union merge for the ledger to .gitattributes")
     print("grokmap: ready. Next: `grokmap status`, then install the agent skill (see README).")
     return 0
@@ -591,6 +592,9 @@ def main(argv: list[str] | None = None) -> int:
     except gitutil.GitError as exc:
         print(f"grokmap: {exc}", file=sys.stderr)
         return 2
+    except UnsafePathError as exc:
+        print(f"grokmap: {exc}", file=sys.stderr)
+        return 1
     except KeyboardInterrupt:
         return 130
     except BrokenPipeError:

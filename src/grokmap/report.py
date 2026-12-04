@@ -8,6 +8,7 @@ from importlib import resources
 from pathlib import Path
 
 from grokmap import __version__
+from grokmap.fsutil import safe_write
 from grokmap.scan import Scan
 from grokmap.score import Result
 
@@ -56,6 +57,6 @@ def _html_escape(s: str) -> str:
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
 
 
-def write_report(path: Path, html: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(html, encoding="utf-8")
+def write_report(path: Path, html: str, root: Path | None = None) -> None:
+    """Write the report. With `root` (the default location), the path must stay inside the repository."""
+    safe_write(path, html, root)

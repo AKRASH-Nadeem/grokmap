@@ -8,6 +8,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from grokmap.fsutil import check_target, safe_write
+
 DEFAULT_EXCLUDE = [
     # dependencies and build output
     "node_modules/**",
@@ -179,11 +181,12 @@ def _editable_config(root: Path, what: str) -> Path:
             raise ValueError(
                 f"this repository keeps its Grok-map settings in pyproject.toml; change {what} in [tool.grokmap] there"
             )
-        path.write_text(DEFAULT_TOML, encoding="utf-8")
+        safe_write(path, DEFAULT_TOML, root)
     return path
 
 
 def _write_key(path: Path, text: str, key: str, rendered: str, multiline_list: bool) -> None:
+    check_target(path, path.parent)
     section = re.search(r"(?m)^\[grokmap\]\s*$", text)
     pattern = re.compile(rf"(?ms)^{key}\s*=\s*\[.*?\]" if multiline_list else rf"(?m)^{key}\s*=.*$")
     found = pattern.search(text, section.end() if section else 0)
@@ -194,7 +197,7 @@ def _write_key(path: Path, text: str, key: str, rendered: str, multiline_list: b
     else:
         text = text.rstrip("\n") + "\n\n[grokmap]\n" + rendered + "\n"
     tomllib.loads(text)  # never write a file we can't read back
-    path.write_text(text, encoding="utf-8")
+    safe_write(path, text, path.parent)
 
 
 def edit_list(root: Path, key: str, globs: list[str], remove: bool = False) -> tuple[Path, list[str]]:

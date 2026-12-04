@@ -7,12 +7,12 @@ The hook only reads: it never changes the ledger or blocks a push unless you ins
 from __future__ import annotations
 
 import os
-import stat
 import sys
 from pathlib import Path
 
 from grokmap import gitutil, prdiff
 from grokmap.config import Config
+from grokmap.fsutil import safe_write
 
 MARKER = "# grokmap pre-push hook"
 ZERO = "0" * 40
@@ -46,10 +46,11 @@ def install(root: Path, block: bool = False, force: bool = False) -> tuple[bool,
     d = hooks_dir(root)
     d.mkdir(parents=True, exist_ok=True)
     path = d / "pre-push"
+    if os.path.islink(path):
+        return False, f"{path} is a symbolic link; grokmap won't write through it."
     if path.exists() and MARKER not in path.read_text(encoding="utf-8", errors="replace") and not force:
         return False, f"{path} already exists and was not written by grokmap. Re-run with --force to replace it."
-    path.write_text(script(block), encoding="utf-8", newline="\n")
-    path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    safe_write(path, script(block), d, mode=0o755)
     how = "blocks the push" if block else "prints a reminder (the push still goes through)"
     return True, f"Installed {path}. Before each push it {how} when you push AI-written lines nobody has checked."
 

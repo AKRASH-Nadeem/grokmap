@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from grokmap.fsutil import safe_append
 from grokmap.scan import STATE_DIR
 
 LEDGER_NAME = "ledger.jsonl"
@@ -90,8 +91,6 @@ def load_ledger(root: Path) -> list[Record]:
 
 def append_records(root: Path, records: list[Record]) -> Path:
     p = ledger_path(root)
-    p.parent.mkdir(exist_ok=True)
-    with p.open("a", encoding="utf-8") as fh:
-        for rec in records:
-            fh.write(rec.to_json() + "\n")
+    if records:
+        safe_append(p, "".join(rec.to_json() + "\n" for rec in records), root)
     return p

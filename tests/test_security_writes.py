@@ -59,3 +59,61 @@ def test_a_committed_cache_is_never_trusted(mixed_repo, capsys):
     mixed_repo.commit("totally normal")
     assert main(["-C", str(root), "status", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["total"]["ai"] == honest["ai"]
+
+
+@symlinks
+def test_symlinked_state_dir_is_refused(mixed_repo, tmp_path, capsys):
+    root = mixed_repo.root
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (root / ".grokmap").symlink_to(elsewhere, target_is_directory=True)
+    assert main(["-C", str(root), "mark", "src/ai.py", "--score", "1"]) != 0
+    assert "symbolic link" in capsys.readouterr().err
+    assert list(elsewhere.iterdir()) == []
+
+
+@symlinks
+def test_symlinked_config_is_refused(mixed_repo, tmp_path, capsys):
+    root = mixed_repo.root
+    victim = tmp_path / "outside.toml"  # valid TOML, so the refusal comes from the write, not the parse
+    victim.write_text("[grokmap]\n")
+    (root / ".grokmap.toml").symlink_to(victim)
+    assert main(["-C", str(root), "ignore", "src/bot.py"]) != 0
+    assert "symbolic link" in capsys.readouterr().err
+    assert victim.read_text() == "[grokmap]\n"
+
+
+@symlinks
+def test_symlinked_ledger_is_refused_over_mcp(mixed_repo, victim):
+    root = mixed_repo.root
+    (root / ".grokmap").mkdir()
+    (root / ".grokmap" / "ledger.jsonl").symlink_to(victim)
+    with pytest.raises(UnsafePathError):
+        agent_tools.record_understanding(["src/ai.py"], 1.0, who="dev@example.com", repo=str(root))
+    assert _untouched(victim)
+
+
+@symlinks
+@pytest.mark.parametrize("cmd,name", [("report", "grokmap-report.html"), ("badge", "grokmap-badge.svg")])
+def test_symlinked_default_outputs_are_refused(mixed_repo, victim, cmd, name, capsys):
+    root = mixed_repo.root
+    (root / name).symlink_to(victim)
+    assert main(["-C", str(root), cmd]) != 0
+    assert "symbolic link" in capsys.readouterr().err
+    assert _untouched(victim)
+
+
+def test_writes_go_through_the_safe_helpers():
+    """No module writes files directly: every write path is fsutil's (a guard against regressions)."""
+    src = Path(__file__).resolve().parent.parent / "src" / "grokmap"
+    offenders = []
+    for py in src.glob("*.py"):
+        if py.name == "fsutil.py":
+            continue
+        text = py.read_text(encoding="utf-8")
+        for needle in (".write_text(", 'open("a"', '.open("a"', "os.replace("):
+            if needle in text:
+                offenders.append(f"{py.name}: {needle}")
+    assert offenders == [], offenders
+    assert sys.version_info >= (3, 11)
+
