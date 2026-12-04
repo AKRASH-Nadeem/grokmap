@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from grokmap import gitutil
-from grokmap.config import Config
+from grokmap.config import Config, parse_score
 from grokmap.ledger import Record, append_records, load_ledger
 from grokmap.scan import Scan, is_meaningful, line_hash, normalize
 from grokmap.score import UNDERSTOOD, _record_state, ranges
@@ -301,10 +301,7 @@ def mark(
     note: str = "",
 ) -> list[Record]:
     """Record understanding for files (optionally only some lines). Directories expand to their files."""
-    if score > 1.0:
-        score = score / 100.0  # accept 85 as well as 0.85
-    if not 0.0 <= score <= 1.0:
-        raise ValueError("score must be between 0 and 1 (or 0 and 100)")
+    score = parse_score(score)
 
     jobs: list[tuple[str, list[tuple[int, int]] | None]] = []
     for spec in specs:

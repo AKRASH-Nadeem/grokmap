@@ -222,16 +222,39 @@ def add_excludes(root: Path, globs: list[str], remove: bool = False) -> tuple[Pa
     return edit_list(root, "exclude", globs, remove)
 
 
+def parse_score(raw: object) -> float:
+    """A score from 0 to 1. Whole numbers from 2 to 100 are read as percentages (85 means 0.85).
+
+    Anything else (1.5, negatives, 250, NaN) is an error rather than a silent guess.
+    """
+    import math
+
+    try:
+        value = float(raw)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        raise ValueError(f"score must be a number from 0 to 1 (or a percentage), not {raw!r}") from None
+    if not math.isfinite(value):
+        raise ValueError(f"score must be a number from 0 to 1, not {raw!r}")
+    if 0.0 <= value <= 1.0:
+        return value
+    if value.is_integer() and 2 <= value <= 100:
+        return value / 100.0
+    raise ValueError(f"score must be from 0 to 1, or a whole percentage from 2 to 100, not {raw!r}")
+
+
 def set_value(root: Path, key: str, raw: str) -> tuple[Path, float | int]:
     """Set a scalar setting (pass_score, decay_days, max_debt) in `.grokmap.toml`, validated."""
     if key not in SETTABLE:
         raise ValueError(f"can't set {key}; settable: {', '.join(SETTABLE)}")
-    try:
-        value = SETTABLE[key](raw)
-    except ValueError:
-        raise ValueError(f"{key} must be a number") from None
-    if key == "pass_score" and not 0 < value <= 1:
-        raise ValueError("pass_score must be between 0 and 1, for example 0.7")
+    if key == "pass_score":
+        value = parse_score(raw)
+        if value == 0:
+            raise ValueError("pass_score must be above 0, for example 0.7 or 70")
+    else:
+        try:
+            value = SETTABLE[key](raw)
+        except ValueError:
+            raise ValueError(f"{key} must be a number") from None
     if key == "decay_days" and not 1 <= value <= 3650:
         raise ValueError("decay_days must be between 1 and 3650")
     if key == "max_debt" and not 0 <= value <= 100:

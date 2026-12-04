@@ -62,3 +62,34 @@ def test_wrote_is_gone_and_old_wrote_records_count_as_review(mixed_repo, capsys)
     _write_ledger(mixed_repo, {**GOOD, "method": "wrote", "score": 0.1})
     (rec,) = load_ledger(mixed_repo.root)
     assert rec.method == "review"
+
+
+@pytest.mark.parametrize("raw,want", [("0.85", 0.85), ("1", 1.0), ("0", 0.0), ("80", 0.8), ("100", 1.0), (2, 0.02)])
+def test_scores_accept_fractions_and_whole_percentages(raw, want):
+    from grokmap.config import parse_score
+
+    assert parse_score(raw) == pytest.approx(want)
+
+
+@pytest.mark.parametrize("raw", ["1.5", "-0.1", "nan", "inf", "250", "85.5", "high"])
+def test_ambiguous_scores_are_errors(raw):
+    from grokmap.config import parse_score
+
+    with pytest.raises(ValueError, match="score must"):
+        parse_score(raw)
+
+
+def test_mark_rejects_1_5_instead_of_recording_0_015(mixed_repo, capsys):
+    assert main(["-C", str(mixed_repo.root), "mark", "src/ai.py", "--score", "1.5"]) == 2
+    assert "score must" in capsys.readouterr().err
+    assert not ledger_path(mixed_repo.root).exists()
+    assert main(["-C", str(mixed_repo.root), "mark", "src/ai.py", "--score", "80"]) == 0
+    assert load_ledger(mixed_repo.root)[0].score == pytest.approx(0.8)
+
+
+def test_config_set_pass_score_uses_the_same_rule(mixed_repo, capsys):
+    root = str(mixed_repo.root)
+    assert main(["-C", root, "config", "set", "pass_score", "80"]) == 0
+    assert "pass_score = 0.8" in (mixed_repo.root / ".grokmap.toml").read_text()
+    assert main(["-C", root, "config", "set", "pass_score", "1.5"]) != 0
+    capsys.readouterr()

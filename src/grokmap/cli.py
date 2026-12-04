@@ -533,7 +533,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("mark", help="record that someone understands files or lines")
     s.add_argument("paths", nargs="+", help="files or folders; use path:10-40,55-60 for line ranges")
-    s.add_argument("--score", type=float, required=True, help="quiz score 0..1 (or 0..100)")
+    s.add_argument("--score", required=True, help="quiz score from 0 to 1, or a whole percentage (85)")
     s.add_argument(
         "--method",
         choices=METHODS,
