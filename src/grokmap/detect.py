@@ -12,45 +12,71 @@ from dataclasses import dataclass
 
 from grokmap.gitutil import CommitInfo
 
-# (tool, where, pattern). where: "message" | "author"
+# (tool, where, pattern). where: "message" | "author".
+# Co-authors are matched on an agent's own identity (its noreply email or bot account), never on a
+# first name alone: "Co-authored-by: Claude Dupont" or "Jules Verne" are people. The one name-only
+# form accepted is Claude Code's own "Co-authored-by: Claude[ <model>] <…>".
+_CO = r"^co-authored-by:.*"
+_NOT_NO = r"(?!\s*(no|none|false|0)\s*$)"  # "AI-Assisted: no" is a statement that it wasn't
 BUILTIN_SIGNATURES: list[tuple[str, str, str]] = [
     # Anthropic Claude / Claude Code
-    ("claude", "message", r"^co-authored-by:.*\b(claude|anthropic)\b"),
-    ("claude", "message", r"generated with \[?claude code"),
+    ("claude", "message", _CO + r"<noreply@anthropic\.com>"),
+    ("claude", "message", r"^co-authored-by:\s*claude(\s+(opus|sonnet|haiku|fable|mythos|code|instant)\b[\w .-]*)?\s*<"),
+    ("claude", "message", _CO + r"\bclaude\[bot\]"),
+    ("claude", "message", r"(generated|created|written) (with|by) \[?claude code"),
     ("claude", "message", r"^claude-session:"),
-    ("claude", "message", r"^assisted-by:.*\bclaude\b"),
+    ("claude", "message", r"^assisted-by:\s*claude\b"),
     ("claude", "author", r"\bclaude\[bot\]|noreply@anthropic\.com"),
-    # GitHub Copilot (agent mode, coding agent, co-author trailer)
-    ("copilot", "message", r"^co-authored-by:.*\b(copilot|github copilot)\b"),
-    ("copilot", "author", r"copilot-swe-agent|^copilot\b|copilot@github\.com|\bcopilot\[bot\]"),
-    ("copilot", "message", r"^\(written by copilot\)|^assisted-by:.*\bcopilot\b"),
+    # GitHub Copilot (coding agent, agent mode, co-author trailer)
+    ("copilot", "message", _CO + r"<(\d+\+)?copilot@users\.noreply\.github\.com>|" + _CO + r"<copilot@github\.com>"),
+    ("copilot", "message", r"^copilot-session:"),
+    ("copilot", "message", r"^\(written by copilot\)"),
+    ("copilot", "message", r"^assisted-by:\s*(github )?copilot\b"),
+    (
+        "copilot",
+        "author",
+        r"copilot-swe-agent|<(\d+\+)?copilot@users\.noreply\.github\.com>|copilot@github\.com|\bcopilot\[bot\]",
+    ),
     # Cursor
-    ("cursor", "message", r"^co-authored-by:.*\bcursor(agent)?\b"),
-    ("cursor", "author", r"cursoragent@cursor\.com|\bcursor agent\b"),
-    # OpenAI Codex / ChatGPT
-    ("codex", "message", r"^co-authored-by:.*\b(codex|chatgpt|openai)\b"),
-    ("codex", "author", r"\bchatgpt-codex|codex\[bot\]"),
-    ("codex", "message", r"^assisted-by:.*\b(codex|gpt-\d)"),
+    ("cursor", "message", _CO + r"<cursoragent@cursor\.com>"),
+    ("cursor", "author", r"cursoragent@cursor\.com"),
+    # OpenAI Codex
+    ("codex", "message", _CO + r"<(noreply|codex)@openai\.com>|" + _CO + r"\bchatgpt-codex-connector\[bot\]"),
+    ("codex", "author", r"chatgpt-codex|codex\[bot\]|codex@openai\.com"),
+    ("codex", "message", r"^assisted-by:\s*(openai )?(codex|chatgpt|gpt-\d)"),
+    # opencode
+    ("opencode", "message", _CO + r"(opencode-agent\[bot\]|opencodejr\[bot\]|<opencode@sst\.dev>)"),
+    ("opencode", "author", r"opencode-agent\[bot\]|opencodejr\[bot\]|opencode@sst\.dev"),
+    # Amp
+    ("amp", "message", _CO + r"<amp@ampcode\.com>"),
+    ("amp", "author", r"amp@ampcode\.com"),
+    # Cline
+    ("cline", "message", _CO + r"<cline-agent@users\.noreply\.github\.com>"),
+    ("cline", "message", r"generated (with|by) \[?cline\b"),
+    ("cline", "author", r"cline-agent@users\.noreply\.github\.com"),
     # Charm Crush
-    ("crush", "message", r"^co-authored-by:.*<crush@charm\.land>"),
+    ("crush", "message", _CO + r"<crush@charm\.land>"),
     ("crush", "author", r"crush@charm\.land"),
     # Aider
     ("aider", "message", r"^aider:"),
-    ("aider", "message", r"^co-authored-by:.*\baider\b"),
+    ("aider", "message", _CO + r"<noreply@aider\.chat>"),
     ("aider", "author", r"\(aider\)"),
     # Devin
-    ("devin", "author", r"devin-ai-integration|\bdevin\b.*\[bot\]"),
-    ("devin", "message", r"^co-authored-by:.*\bdevin\b"),
+    ("devin", "author", r"devin-ai-integration"),
+    ("devin", "message", _CO + r"devin-ai-integration\[bot\]"),
     # Google Gemini / Jules
-    ("gemini", "message", r"^co-authored-by:.*\b(gemini|jules)\b"),
+    ("gemini", "message", _CO + r"(google-labs-jules|gemini-code-assist)\[bot\]"),
+    ("gemini", "message", r"^co-authored-by:\s*gemini( code assist| cli)?\s*<"),  # name form: co-author trailer only
     ("gemini", "author", r"gemini-code-assist|google-labs-jules|\bjules\[bot\]"),
-    # Amazon Q / Kiro
-    ("amazon-q", "message", r"^co-authored-by:.*\b(amazon q|kiro)\b"),
+    # Amazon Q Developer
+    ("amazon-q", "author", r"amazon-q-developer\[bot\]"),
+    ("amazon-q", "message", _CO + r"(amazon-q-developer\[bot\]|\bamazon q\b)"),  # name form: co-author trailer only
     # Windsurf / Codeium
-    ("windsurf", "message", r"^co-authored-by:.*\b(windsurf|codeium|cascade)\b"),
-    # Generic marker many teams adopt
-    ("ai", "message", r"^(ai-assisted|ai-generated):"),
-    ("ai", "message", r"^assisted-by:.*\b(ai|llm|gpt|gemini|agent|model)\b"),
+    ("windsurf", "author", r"windsurf\[bot\]"),
+    ("windsurf", "message", _CO + r"(windsurf\[bot\]|\b(windsurf|codeium)\b)"),  # name form: co-author trailer only
+    # Generic markers many teams adopt (but "AI-Assisted: no" means no)
+    ("ai", "message", r"^(ai-assisted|ai-generated):" + _NOT_NO),
+    ("ai", "message", r"^assisted-by:" + _NOT_NO + r".*\b(ai|llm|gpt|gemini|agent|model)\b"),
 ]
 
 
