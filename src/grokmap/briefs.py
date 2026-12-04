@@ -36,9 +36,24 @@ def quiz_id(who: str, head: str | None, ranges: dict[str, list[tuple[int, int]]]
     return h.hexdigest()[:16]
 
 
-def save(root: Path, qid: str, who: str, head: str | None, ranges: dict[str, list[tuple[int, int]]]) -> None:
+def save(
+    root: Path,
+    qid: str,
+    who: str,
+    head: str | None,
+    ranges: dict[str, list[tuple[int, int]]],
+    keys: dict[str, dict[int, str]] | None = None,
+) -> None:
+    """Store a brief: its ranges, and the ledger key of every line it showed, so the result is
+    recorded for exactly the code the person saw even if the file changes before it's recorded."""
     d = _dir(root)
-    data = {"who": who, "head": head, "created": time.time(), "ranges": {p: [list(r) for r in rs] for p, rs in ranges.items()}}
+    data = {
+        "who": who,
+        "head": head,
+        "created": time.time(),
+        "ranges": {p: [list(r) for r in rs] for p, rs in ranges.items()},
+        "keys": {p: {str(n): k for n, k in ks.items()} for p, ks in (keys or {}).items()},
+    }
     safe_write(d / f"{qid}.json", json.dumps(data), d.parent.parent)
     _prune(d)
 
@@ -67,4 +82,5 @@ def load(root: Path, qid: str) -> dict:
     if time.time() - float(data.get("created", 0)) > TTL_SECONDS:
         raise ValueError(f"quiz_id {qid} has expired (briefs last a day): call quiz_brief again")
     data["ranges"] = {path: [tuple(r) for r in rs] for path, rs in data.get("ranges", {}).items()}
+    data["keys"] = {path: {int(n): k for n, k in ks.items()} for path, ks in data.get("keys", {}).items()}
     return data

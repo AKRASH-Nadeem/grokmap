@@ -7,12 +7,13 @@ Every function takes `repo`, a path anywhere inside a git repository (default: c
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 from grokmap import briefs, gitutil, prdiff, trend
 from grokmap.config import Config, load_config, parse_score
 from grokmap.detect import check_person
-from grokmap.ledger import METHODS, load_ledger
+from grokmap.ledger import METHODS, Record, append_records, load_ledger
 from grokmap.quiz import (
     build_targets,
     check_paths,
@@ -218,7 +219,7 @@ def quiz_brief(
         head = gitutil.head_sha(root)
         rs = {t.path: t.ranges for t in targets}
         qid = briefs.quiz_id(who, head, rs, {t.path: t.lines for t in targets})
-        briefs.save(root, qid, who, head, rs)
+        briefs.save(root, qid, who, head, rs, {t.path: t.keys for t in targets})
     return {
         "who": who,
         "quiz_id": qid,
@@ -326,7 +327,12 @@ def plan_record(
 
     lines = 0
     for p, rs in jobs.items():
-        lines += sum(1 for n, _, _ in keyed_lines(read_lines(root, p)) if rs is None or any(lo <= n <= hi for lo, hi in rs))
+        if brief is not None and brief.get("keys", {}).get(p):
+            shown = brief["keys"][p]
+            lines += sum(1 for n in shown if rs is None or any(lo <= n <= hi for lo, hi in rs))
+        else:
+            text = read_lines(root, p)
+            lines += sum(1 for n, _, _ in keyed_lines(text) if rs is None or any(lo <= n <= hi for lo, hi in rs))
     if lines == 0:
         raise ValueError("nothing to record: those paths have no meaningful lines (check the paths quiz_brief gave you)")
     if lines > MAX_RECORD_LINES:
@@ -355,7 +361,22 @@ def commit_record(plan: dict, source: str = "mcp", confirmed: bool | None = None
         extra.append(("quiz_id", plan["quiz_id"]))
     if confirmed is not None:
         extra.append(("confirmed", confirmed))
-    recs = mark(root, cfg, plan["specs"], plan["score"], plan["method"], plan["who"], None, plan["note"], tuple(extra))
+    brief = briefs.load(root, plan["quiz_id"]) if plan["quiz_id"] else None
+    if brief and brief.get("keys"):
+        # record the keys of the lines the brief showed, not whatever is at those numbers now
+        recs = []
+        at = datetime.now(UTC)
+        for spec in plan["specs"]:
+            path, rs = _split_spec(spec)
+            shown = brief["keys"].get(path, {})
+            keys = tuple(k for n, k in sorted(shown.items()) if rs is None or any(lo <= n <= hi for lo, hi in rs))
+            if keys:
+                recs.append(
+                    Record(path, plan["who"], plan["score"], plan["method"], at, frozenset(), plan["note"], keys, tuple(extra))
+                )
+        append_records(root, recs)
+    else:
+        recs = mark(root, cfg, plan["specs"], plan["score"], plan["method"], plan["who"], None, plan["note"], tuple(extra))
     if not recs:
         raise ValueError("nothing recorded: those paths have no meaningful lines")
     return {

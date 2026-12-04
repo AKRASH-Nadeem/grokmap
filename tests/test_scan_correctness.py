@@ -235,3 +235,30 @@ def test_workers_follow_grokmap_jobs(monkeypatch):
     assert workers() == 3
     monkeypatch.delenv("GROKMAP_JOBS")
     assert 2 <= workers() <= 16
+
+
+# --- 3.3 briefs match the text they show --------------------------------------------------------
+
+
+def test_a_brief_on_a_file_with_uncommitted_edits_shows_the_right_lines(mixed_repo):
+    from grokmap import agent_tools
+    from grokmap.lines import file_lines
+
+    root = mixed_repo.root
+    p = root / "src" / "ai.py"
+    original = p.read_text()
+    p.write_text('"""A new module docstring."""\n\n# header line\n' + original)  # not committed
+    brief = agent_tools.quiz_brief(["src/ai.py"], repo=str(root))
+    text = p.read_text().splitlines()
+    shown = "\n".join(brief["brief_markdown"].splitlines())
+    assert "header line" not in shown  # uncommitted: not AI-written yet, so not quizzed
+    assert "import math" in shown
+    for spec in brief["record_with"]["paths"]:
+        lo = int(spec.split(":")[1].split("-")[0])
+        assert text[lo - 1].strip()  # the first line of each range is real code at that number
+
+    agent_tools.record_understanding(None, 1.0, repo=str(root), quiz_id=brief["quiz_id"])
+    mixed_repo.commit("docstring")
+    states = {e["line"]: e["state"] for e in file_lines(root, load_config(root), "src/ai.py")["lines"]}
+    ai = [s for s in states.values() if s not in ("human",)]
+    assert ai and set(ai) == {"understood"}

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -11,7 +11,7 @@ from grokmap import gitutil
 from grokmap.config import Config, parse_score
 from grokmap.detect import check_person
 from grokmap.ledger import Record, append_records, load_ledger
-from grokmap.scan import Scan, keyed_lines
+from grokmap.scan import FileScan, Line, Scan, keyed_lines, parse_blame
 from grokmap.score import UNDERSTOOD, Matcher, _record_state, ranges
 
 LANG = {
@@ -60,6 +60,7 @@ class Target:
     ranges: list[tuple[int, int]]
     tools: list[str]
     lines: dict[int, str]  # lineno -> text (only lines inside ranges)
+    keys: dict[int, str] = field(default_factory=dict)  # lineno -> ledger key of each meaningful line shown
 
 
 def parse_ranges(spec: str) -> list[tuple[int, int]]:
@@ -146,7 +147,7 @@ def build_targets(
                     picked.append(n)
             if picked:
                 rs = ranges(picked)
-                targets.append(Target(path, rs, [], _slice(text, rs)))
+                targets.append(Target(path, rs, [], _slice(text, rs), _keys(text, rs)))
         return targets
 
     if scan is None:
@@ -155,8 +156,13 @@ def build_targets(
     if paths:
         norm_paths = [p.rstrip("/") for p in paths]
         wanted = [f for f in wanted if any(f == p or f.startswith(p + "/") or p in ("", ".") for p in norm_paths)]
+    # line numbers must match the text the quiz shows: for a file with uncommitted edits, blame the
+    # working tree (as `grokmap lines` does) instead of using the scan of HEAD
+    edited = set(gitutil.run_git(["diff", "--no-ext-diff", "--name-only", "-z", "HEAD"], root, check=False).split("\0"))
     for path in sorted(wanted):
         fs = scan.files[path]
+        if path in edited:
+            fs = FileScan(path, worktree_lines(root, cfg, path))
         known = known_matcher(records, who, path, cfg, tuple(renamed.get(path, [])))
         picked, tools = [], set()
         for ln in fs.lines:
@@ -169,8 +175,23 @@ def build_targets(
         if picked:
             text = read_lines(root, path)
             rs = ranges(picked)
-            targets.append(Target(path, rs, sorted(tools) or ["human"], _slice(text, rs)))
+            targets.append(Target(path, rs, sorted(tools) or ["human"], _slice(text, rs), _keys(text, rs)))
     return targets
+
+
+def worktree_lines(root: Path, cfg: Config, path: str) -> list[Line]:
+    """Meaningful lines of the file as it is on disk, each with the commit that last changed it
+    (all zeros for lines not committed yet)."""
+    try:
+        porcelain = gitutil.run_git([*gitutil.blame_args(gitutil.ignore_revs(root, cfg.ignore_commits)), "--", path], root)
+    except gitutil.GitError:
+        return []
+    rows = parse_blame(porcelain)
+    return [Line(rows[n - 1][0], rows[n - 1][1], h, k) for n, h, k in keyed_lines([c for _, _, c in rows])]
+
+
+def _keys(text: list[str], rs: list[tuple[int, int]]) -> dict[int, str]:
+    return {n: k for n, _, k in keyed_lines(text) if any(lo <= n <= hi for lo, hi in rs)}
 
 
 def _under(path: str, scopes: list[str]) -> bool:
@@ -243,7 +264,7 @@ def truncate(targets: list[Target], max_lines: int) -> tuple[list[Target], bool]
                 lines_kept[n] = t.lines[n]
             budget -= len(span)
         if rs_kept:
-            kept.append(Target(t.path, rs_kept, t.tools, lines_kept))
+            kept.append(Target(t.path, rs_kept, t.tools, lines_kept, {n: k for n, k in t.keys.items() if n in lines_kept}))
     kept.sort(key=lambda t: t.path)
     return kept, cut
 
