@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true # a newer push supersedes; a run stuck waiting for a runner must not block it
 
 jobs:
   test:
@@ -22,6 +22,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.11", "3.12", "3.13", "3.14"]
+        exclude:
+          # hosted macOS runners are scarce: one Python version there is enough to catch platform issues
+          - { os: macos-latest, python: "3.11" }
+          - { os: macos-latest, python: "3.13" }
+          - { os: macos-latest, python: "3.14" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
