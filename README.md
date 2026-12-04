@@ -251,7 +251,12 @@ On every pull request it posts **one comment** (and keeps it up to date) like th
 >
 > Before merging, the author can ask their coding agent to run `grokmap quiz --diff origin/main` for a 2-minute quiz on the unchecked lines.
 
-It also writes the repo summary to the job page, uploads the heatmap as an artifact, and exposes `debt` and `ai-lines` as outputs. Everything is report-only unless you set a limit.
+It also writes the repo summary to the job page, uploads the heatmap as an artifact, caches blame results between runs, and exposes `debt` and `ai-lines` as outputs. Everything is report-only unless you set a limit. Other inputs: `critical: true` makes `max-debt` apply only to the critical paths in `.grokmap.toml`; `working-directory` runs it in a folder of the workspace (for example when `actions/checkout` used `path:`); `comment: false` turns the comment off.
+
+- **What a pull request can't change:** on pull requests the Action reads `.grokmap.toml` and the ledger from the **base branch**, so a PR can't pass its own gate by adding ledger lines or excluding files. Ledger records the PR adds are listed separately in the comment, under "Self-reported in this PR", with who committed them; they count once merged.
+- **The gate is advisory unless you protect the ledger.** Anyone who can merge to the base branch can write any ledger record. To make `max-debt` / `max-unread` a real gate, require reviews for `.grokmap/` with a CODEOWNERS entry and a branch rule.
+- **Pull requests from forks** get no comment (their token is read-only); the table is in the job summary instead.
+- **Shallow clones:** use `fetch-depth: 0`. On a shallow clone the limits refuse to decide instead of passing on partial numbers.
 
 ## How it works
 

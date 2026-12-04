@@ -132,11 +132,19 @@ def _glob(pattern: str) -> re.Pattern[str]:
     return re.compile("".join(out))
 
 
+CONFIG_OVERRIDE: Path | None = None  # --config-file: read settings from here instead of the repository
+
+
 def load_config(root: Path) -> Config:
     data: dict = {}
     toml_path = root / ".grokmap.toml"
     pyproject = root / "pyproject.toml"
-    if toml_path.exists():
+    if CONFIG_OVERRIDE is not None:
+        # CI reads the base branch's settings, so a pull request can't loosen its own gate
+        if CONFIG_OVERRIDE.is_file():
+            raw = tomllib.loads(CONFIG_OVERRIDE.read_text(encoding="utf-8"))
+            data = raw.get("grokmap", raw.get("tool", {}).get("grokmap", raw))
+    elif toml_path.exists():
         raw = tomllib.loads(toml_path.read_text(encoding="utf-8"))
         data = raw.get("grokmap", raw)
     elif pyproject.exists():

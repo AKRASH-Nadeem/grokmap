@@ -117,8 +117,15 @@ def _record(d: dict) -> Record:
 _WARNED: set[tuple] = set()
 
 
-def load_ledger(root: Path, warn: bool = True) -> list[Record]:
-    p = ledger_path(root)
+LEDGER_OVERRIDE: Path | None = None  # --ledger-file: read records from here (writes still go to the repository)
+
+
+def record_key(rec: Record) -> tuple:
+    return (rec.path, rec.who, rec.at, rec.method, rec.score, rec.hashes, rec.keys)
+
+
+def load_ledger(root: Path, warn: bool = True, path: Path | None = None) -> list[Record]:
+    p = path or LEDGER_OVERRIDE or ledger_path(root)
     if not p.exists():
         return []
     records: list[Record] = []
@@ -137,7 +144,7 @@ def load_ledger(root: Path, warn: bool = True) -> list[Record]:
             bad.append(n)  # hand edits and merge debris: skip the line, keep the rest
             continue
         # union merges and cherry-picks can copy the same record twice; count it once
-        key = (rec.path, rec.who, rec.at, rec.method, rec.score, rec.hashes, rec.keys)
+        key = record_key(rec)
         if key in seen:
             continue
         seen.add(key)

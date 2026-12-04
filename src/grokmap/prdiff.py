@@ -108,6 +108,49 @@ def md_code(text: str) -> str:
     return f"{fence}{pad}{text}{pad}{fence}"
 
 
+def self_reported(root: Path, base: str) -> dict | None:
+    """Ledger records this branch adds, compared with the ledger CI trusts (--ledger-file).
+
+    They are listed separately in the PR comment: anyone can add a line to the ledger, so reviewers
+    should see who claimed what in the change itself.
+    """
+    from grokmap.ledger import LEDGER_OVERRIDE, ledger_path, load_ledger, record_key
+
+    if LEDGER_OVERRIDE is None:
+        return None
+    trusted = {record_key(r) for r in load_ledger(root, warn=False)}
+    added = [r for r in load_ledger(root, warn=False, path=ledger_path(root)) if record_key(r) not in trusted]
+    if not added:
+        return {"records": [], "committers": []}
+    try:
+        sha = gitutil.resolve_commit(root, base)
+        log = gitutil.run_git(["log", "--format=%an <%ae>", f"{sha}..HEAD", "--", ".grokmap/ledger.jsonl"], root, check=False)
+    except gitutil.GitError:
+        log = ""
+    return {
+        "records": [
+            {"who": r.who, "path": r.path, "lines": r.size, "method": r.method, "score": round(r.score, 2)} for r in added
+        ],
+        "committers": sorted(set(log.split("\n")) - {""}),
+    }
+
+
+def render_self_reported(info: dict | None) -> list[str]:
+    if not info or not info["records"]:
+        return []
+    out = ["", "**Self-reported in this PR**", ""]
+    out.append(
+        f"This change adds {len(info['records'])} ledger record{_s(len(info['records']))}, committed by "
+        f"{', '.join(md_code(c) for c in info['committers']) or 'unknown'}. They are not counted above: they count once merged."
+    )
+    out += ["", "| Who | File | Lines | How |", "|---|---|---:|---|"]
+    for r in info["records"][:20]:
+        out.append(f"| {md_code(r['who'])} | {md_code(r['path'])} | {r['lines']:,} | {md_code(r['method'])} {r['score']} |")
+    if len(info["records"]) > 20:
+        out.append(f"| _…and {len(info['records']) - 20} more_ | | | |")
+    return out
+
+
 def render_markdown(d: PrDelta, top: int = 15) -> str:
     out = [MARKER, "### Grok-map: comprehension check", ""]
     if not d.files:

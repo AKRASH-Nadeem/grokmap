@@ -65,9 +65,11 @@ def _isolate_git(tmp_path_factory, monkeypatch):
         "GROKMAP_JOBS",
     ):
         monkeypatch.delenv(var, raising=False)
-    from grokmap import gitutil
+    from grokmap import config, gitutil, ledger
 
     getattr(gitutil, "_filter_cache", {}).clear()
+    monkeypatch.setattr(config, "CONFIG_OVERRIDE", None, raising=False)
+    monkeypatch.setattr(ledger, "LEDGER_OVERRIDE", None, raising=False)
 
 
 @pytest.fixture

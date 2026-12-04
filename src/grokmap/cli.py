@@ -242,10 +242,16 @@ def cmd_diff(args) -> int:
     except gitutil.GitError:
         print(f"grokmap diff: can't compare with '{args.base}'. Fetch it first (e.g. git fetch origin main).", file=sys.stderr)
         return 2
+    claimed = prdiff.self_reported(root, args.base)
     if args.json:
-        print(json.dumps(prdiff.to_json(delta), indent=2))
+        print(json.dumps({**prdiff.to_json(delta), **({"self_reported": claimed} if claimed else {})}, indent=2))
     elif args.markdown:
-        print(prdiff.render_markdown(delta))
+        md = prdiff.render_markdown(delta)
+        extra = prdiff.render_self_reported(claimed)
+        if extra:
+            footer = md.rfind("\n<sub>")
+            md = md[:footer] + "\n" + "\n".join(extra) + "\n" + md[footer:] if footer > 0 else md + "\n".join(extra)
+        print(md)
     else:
         if not delta.ai:
             print(f"grokmap diff vs {args.base}: {delta.human:,} lines added, none by AI.")
@@ -613,6 +619,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="path inside the git repository (default: .); paths are then relative to the repository root",
     )
+    p.add_argument(
+        "--config-file",
+        metavar="PATH",
+        help="read settings from this file instead of the repository's (CI: the base branch's .grokmap.toml)",
+    )
+    p.add_argument(
+        "--ledger-file",
+        metavar="PATH",
+        help="read understanding from this ledger instead of the repository's (CI: the base branch's ledger)",
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("status", help="summary of comprehension debt and the riskiest files")
@@ -747,6 +763,11 @@ def _interrupt(signum, frame):
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    from grokmap import config as config_mod
+    from grokmap import ledger as ledger_mod
+
+    config_mod.CONFIG_OVERRIDE = Path(args.config_file) if args.config_file else None
+    ledger_mod.LEDGER_OVERRIDE = Path(args.ledger_file) if args.ledger_file else None
     if argv is None and hasattr(signal, "SIGTERM"):
         try:
             signal.signal(signal.SIGTERM, _interrupt)

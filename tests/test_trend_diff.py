@@ -78,3 +78,37 @@ def test_report_contains_trend_and_note(mixed_repo, capsys, tmp_path):
     html = out.read_text()
     assert '"trend":{"by":' in html and '"note":"hello \\u003cworld\\u003e"' in html
     assert main(["-C", str(mixed_repo.root), "trend", "--json"]) == 0
+
+
+def test_ci_reads_the_base_branchs_config_and_ledger(mixed_repo, tmp_path, capsys):
+    """A pull request can't pass its own gate by adding ledger lines or loosening .grokmap.toml."""
+    import json
+
+    from grokmap.cli import main
+
+    repo = mixed_repo
+    base_dir = tmp_path / "base"
+    base_dir.mkdir()
+    (base_dir / "ledger.jsonl").write_text("")
+    repo.git("checkout", "-q", "-b", "pr")
+    repo.write("src/pr.py", "def f():\n    return 1\n")
+    repo.commit("feature" + CLAUDE_TRAILER)
+    assert main(["-C", str(repo.root), "mark", "src/pr.py", "--score", "1", "--who", "me@x.io"]) == 0
+    (repo.root / ".grokmap.toml").write_text('[grokmap]\nexclude = ["**"]\n')
+    repo.commit("self-approve")
+    capsys.readouterr()
+
+    # trusting the branch: the PR passes its own gate
+    assert main(["-C", str(repo.root), "diff", "--base", "main", "--max-unread", "0"]) == 0
+    capsys.readouterr()
+    # trusting the base branch: it doesn't, and the self-reported record is listed
+    flags = ["--config-file", str(base_dir / "missing.toml"), "--ledger-file", str(base_dir / "ledger.jsonl")]
+    assert main([*flags, "-C", str(repo.root), "diff", "--base", "main", "--max-unread", "0"]) == 1
+    capsys.readouterr()
+    assert main([*flags, "-C", str(repo.root), "diff", "--base", "main", "--json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["unread"] == 2 and out["self_reported"]["records"][0]["who"] == "me@x.io"
+    assert main([*flags, "-C", str(repo.root), "diff", "--base", "main", "--markdown"]) == 0
+    md = capsys.readouterr().out
+    assert "Self-reported in this PR" in md and "`me@x.io`" in md
+    assert main([*flags, "-C", str(repo.root), "check", "--max-debt", "10"]) == 1
