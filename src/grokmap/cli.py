@@ -465,7 +465,7 @@ def cmd_mcp(args) -> int:
 
     if args.repo and args.repo != ".":
         os.chdir(args.repo)
-    serve()
+    serve([f"--allow-repo={a}" for a in args.allow_repo])
     return 0
 
 
@@ -582,6 +582,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_hook)
 
     s = sub.add_parser("mcp", help='run the MCP server over stdio for coding agents (needs: pip install "grokmap[mcp]")')
+    s.add_argument(
+        "--allow-repo", action="append", default=[], metavar="PATH", help="also let agents read repositories under PATH"
+    )
     s.set_defaults(func=cmd_mcp)
 
     s = sub.add_parser("init", help="add config, ledger and .gitattributes to this repo")

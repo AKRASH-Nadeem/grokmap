@@ -5,7 +5,10 @@ Run with `grokmap mcp` (stdio). Needs the optional dependency: pip install "grok
 
 from __future__ import annotations
 
+import argparse
 import functools
+import os
+from pathlib import Path
 from typing import Annotated, Literal
 
 from grokmap import __version__, agent_tools, gitutil
@@ -40,12 +43,36 @@ READ = mcp_types.ToolAnnotations(readOnlyHint=True, destructiveHint=False, idemp
 WRITE = mcp_types.ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
 
 
+# Folders an agent may point `repo=` at: the server's working directory, plus any given with --allow-repo or
+# GROKMAP_ALLOW_REPO (separated like PATH). An agent that read hostile text can't aim the server elsewhere.
+ALLOWED: list[Path] = []
+
+
+def allowed_roots() -> list[Path]:
+    if not ALLOWED:
+        extra = [p for p in os.environ.get("GROKMAP_ALLOW_REPO", "").split(os.pathsep) if p.strip()]
+        ALLOWED.extend(Path(p).resolve() for p in [os.getcwd(), *extra])
+    return ALLOWED
+
+
+def check_repo(repo: str | None) -> None:
+    if not repo:
+        return
+    target = Path(repo).resolve()
+    if not any(target == base or target.is_relative_to(base) for base in allowed_roots()):
+        raise ValueError(
+            f"repo '{repo}' is outside the folders this server may read ({', '.join(str(b) for b in ALLOWED)}). "
+            "Start the server in that folder, or allow it with --allow-repo PATH or GROKMAP_ALLOW_REPO."
+        )
+
+
 def friendly(fn):
     """Turn expected failures (bad path, unknown branch, not a repo) into a clear message for the agent."""
 
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         try:
+            check_repo(kwargs.get("repo"))
             return fn(*args, **kwargs)
         except (ValueError, FileNotFoundError, gitutil.GitError) as exc:
             raise ToolError(str(exc)) from None
@@ -226,7 +253,12 @@ def quiz_me() -> str:
     )
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(prog="grokmap-mcp", description="Grok-map's MCP server (stdio).")
+    ap.add_argument("--version", action="version", version=f"grokmap-mcp {__version__}")
+    ap.add_argument("--allow-repo", action="append", default=[], metavar="PATH", help="also allow repositories under PATH")
+    args = ap.parse_args(argv)
+    allowed_roots().extend(Path(p).resolve() for p in args.allow_repo)
     server.run("stdio")
 
 

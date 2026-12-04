@@ -68,9 +68,13 @@ def test_pr_comprehension_and_bad_base(mixed_repo):
         agent_tools.pr_comprehension("does-not-exist", str(repo.root))
 
 
-def test_mcp_server_lists_and_calls_tools(mixed_repo):
+def test_mcp_server_lists_and_calls_tools(mixed_repo, monkeypatch):
     pytest.importorskip("mcp")
+    from grokmap import mcp_server
     from grokmap.mcp_server import server
+
+    monkeypatch.chdir(mixed_repo.root)
+    monkeypatch.setattr(mcp_server, "ALLOWED", [])
 
     async def run():
         tools = {t.name: t for t in await server.list_tools()}
@@ -97,6 +101,30 @@ def test_mcp_server_lists_and_calls_tools(mixed_repo):
         assert [p.name for p in prompts] == ["quiz_me"]
 
     asyncio.run(run())
+
+
+def test_mcp_repo_must_be_inside_an_allowed_folder(mixed_repo, tmp_path, monkeypatch):
+    pytest.importorskip("mcp")
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from grokmap import mcp_server
+
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    monkeypatch.setattr(mcp_server, "ALLOWED", [])
+    monkeypatch.delenv("GROKMAP_ALLOW_REPO", raising=False)
+
+    async def call():
+        return await mcp_server.server.call_tool("repo_status", {"repo": str(mixed_repo.root)})
+
+    with pytest.raises(ToolError, match="outside the folders this server may read"):
+        asyncio.run(call())
+    # --allow-repo (or GROKMAP_ALLOW_REPO) lets it through
+    monkeypatch.setattr(mcp_server, "ALLOWED", [])
+    monkeypatch.setenv("GROKMAP_ALLOW_REPO", str(mixed_repo.root))
+    res = asyncio.run(call())
+    assert json.loads(res.content[0].text)["total"]["ai"] > 0
 
 
 def test_all_version_numbers_agree():
