@@ -21,6 +21,15 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      # must not be newer than engines.vscode (vsce refuses to package); bump both together by hand
+      - dependency-name: "@types/vscode"
+      # VS Code 1.90 runs Node 20: keep its types on that major
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # TypeScript 7 breaks the build and typescript-eslint 8 doesn't support it yet
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /
     schedule:

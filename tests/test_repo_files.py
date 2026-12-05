@@ -73,3 +73,13 @@ def test_extension_release_waits_with_pip_not_the_json_api():
     wf = _read(".github/workflows/extension.yml")
     wait = wf.split("Wait until PyPI serves", 1)[1].split("- run:", 1)[0]
     assert "pip install" in wait and "/json" not in wait
+
+
+def test_types_vscode_matches_the_engine():
+    import json
+
+    pkg = json.loads(_read("editors/vscode/package.json"))
+    engine = pkg["engines"]["vscode"].lstrip("^~>=")
+    types = pkg["devDependencies"]["@types/vscode"].lstrip("^~>=")
+    assert types.split(".")[:2] == engine.split(".")[:2], (types, engine)
+    assert '"@types/vscode"' in _read(".github/dependabot.yml")
