@@ -54,7 +54,7 @@ class PrDelta:
 
     @property
     def critical_unread(self) -> int:
-        """Unchecked AI lines the change adds on critical paths."""
+        """Unverified AI lines the change adds on critical paths."""
         return sum(f.unread for f in self.files if f.critical)
 
     @property
@@ -173,7 +173,7 @@ def render_markdown(d: PrDelta, top: int = 15) -> str:
         f"This change adds **{d.ai:,} AI-written line{_s(d.ai)}** ({tools}) and {d.human:,} human-written line{_s(d.human)}. "
         f"**{d.understood:,} of the AI lines ({pct:.0f}%)** have been understood by someone on the team."
     )
-    out += ["", "| File | AI lines | Understood | Not checked |", "|---|---:|---:|---:|"]
+    out += ["", "| File | AI lines | Understood | Not verified |", "|---|---:|---:|---:|"]
     ranked = sorted((f for f in d.files if f.ai), key=lambda f: (-f.unread, -f.ai))
     for f in ranked[:top]:
         flag = " 🔥" if f.critical else ""
@@ -188,15 +188,15 @@ def render_markdown(d: PrDelta, top: int = 15) -> str:
                 ask.append(o)
     if ask:
         names = ", ".join(md_code(o) for o in ask[:5])
-        out.append(f"Owners of the unchecked code: {names}. A quick review or quiz from one of them settles it.")
+        out.append(f"Owners of the unverified code: {names}. A quick review or quiz from one of them settles it.")
         out.append("")
     if d.critical_unread:
-        out.append(f"🔥 **{d.critical_unread:,} of the unchecked line{_s(d.critical_unread)} are on critical paths.**")
+        out.append(f"🔥 **{d.critical_unread:,} of the unverified line{_s(d.critical_unread)} are on critical paths.**")
         out.append("")
     if d.unread:
         out.append(
             f"Before merging, the author can ask their coding agent to run {md_code('grokmap quiz --diff ' + d.base)} "
-            "for a 2-minute quiz on the unchecked lines."
+            "for a 2-minute quiz on the unverified lines."
         )
     else:
         out.append("Every AI-written line in this change has been understood by someone. 🎉")

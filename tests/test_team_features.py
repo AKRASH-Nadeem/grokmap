@@ -58,7 +58,7 @@ def test_owners_from_config_win_over_codeowners(mixed_repo, capsys):
     assert not owners.checked("@sam", {"priya@example.com": 3})
 
     assert main(["-C", str(root), "who", "src/pay"]) == 0
-    assert "Owners: priya@example.com (not checked yet)" in capsys.readouterr().out
+    assert "Owners: priya@example.com (not verified yet)" in capsys.readouterr().out
     assert main(["-C", str(root), "mark", "src/pay/charge.py", "--score", "1", "--who", "priya@example.com"]) == 0
     capsys.readouterr()
     assert main(["-C", str(root), "who", "src/pay"]) == 0
@@ -79,7 +79,7 @@ def test_pr_diff_flags_critical_paths_and_owners(mixed_repo, capsys):
     assert data["critical_unread"] == 4 and data["files"][0]["critical"] and data["files"][0]["owners"] == ["@priya"]
     assert main(["-C", str(root), "diff", "--base", "main", "--markdown"]) == 0
     md = capsys.readouterr().out
-    assert "on critical paths" in md and "Owners of the unchecked code: `@priya`" in md
+    assert "on critical paths" in md and "Owners of the unverified code: `@priya`" in md
     assert main(["-C", str(root), "diff", "--base", "main", "--max-unread-critical", "0"]) == 1
     assert main(["-C", str(root), "diff", "--base", "main", "--max-unread-critical", "10"]) == 0
 

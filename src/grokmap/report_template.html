@@ -160,7 +160,7 @@ footer code { font-size: 12px; }
     <h2>Riskiest files</h2>
     <p class="sub">Sorted by debt lines: AI-written lines nobody has shown they understand (fading and skimmed count half).</p>
     <div class="tools"><input id="q" type="search" placeholder="Filter by path…" aria-label="Filter files by path"><label><input type="checkbox" id="all"> show all files</label></div>
-    <div style="overflow-x:auto"><table id="files"><thead><tr><th>File</th><th class="num">Lines</th><th class="num">AI lines</th><th class="num">Unread</th><th class="num">Debt</th><th>Breakdown</th><th>Written by</th><th>Understood by</th></tr></thead><tbody></tbody></table></div>
+    <div style="overflow-x:auto"><table id="files"><thead><tr><th>File</th><th class="num">Lines</th><th class="num">AI lines</th><th class="num">Not verified</th><th class="num">Debt</th><th>Breakdown</th><th>Written by</th><th>Understood by</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <section class="grid2">
@@ -180,7 +180,7 @@ const STATES = [
   { key: "u", name: "AI · understood", css: "--understood", icon: "check" },
   { key: "f", name: "AI · understanding fading", css: "--fading", icon: "clock" },
   { key: "s", name: "AI · only skimmed", css: "--skimmed", icon: "half" },
-  { key: "x", name: "AI · nobody has checked", css: "--unread", icon: "alert" },
+  { key: "x", name: "AI · nobody has verified", css: "--unread", icon: "alert" },
 ];
 const ICONS = {
   circle: '<circle cx="7" cy="7" r="5" fill="VAR"/>',

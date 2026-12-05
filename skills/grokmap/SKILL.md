@@ -29,7 +29,7 @@ If the Grok-map MCP tools are connected (`comprehension_risk`, `quiz_brief`, `re
 | asks who knows a part of the code | `grokmap who <path>` (also lists the area's owners and whether they have checked it) |
 | is new to Grok-map, or wants a quick look at a repo | `grokmap tour`: a one-screen overview that writes nothing |
 | asks what changed this week | `grokmap digest` |
-| is about to open or merge a PR | `grokmap diff --base main` shows the AI lines the branch adds and how many are understood; offer a quiz on the unchecked ones |
+| is about to open or merge a PR | `grokmap diff --base main` shows the AI lines the branch adds and how many are understood; offer a quiz on the unverified ones |
 | asks how much of the code AI writes, or how that changed | `grokmap trend` |
 | wants it in CI | `grokmap init --ci` writes a workflow (PR comments, a README badge, a weekly digest); or run `grokmap check` |
 
@@ -69,5 +69,5 @@ Do not offer a quiz after trivial edits (typos, renames, formatting, one-line co
 ## Reading `grokmap status`
 
 - **Comprehension debt**: unread AI lines plus half of skimmed and fading lines, as a share of all meaningful lines.
-- **understood / fading / skimmed / nobody checked**: AI-written lines by state. Fading means it was understood long ago (180 days by default) and probably needs a refresher.
+- **understood / fading / skimmed / nobody verified**: AI-written lines by state. Fading means it was understood long ago (180 days by default) and probably needs a refresher.
 - **Riskiest files**: where a quiz pays down the most debt. Suggest starting with the top one that sits on a critical path.

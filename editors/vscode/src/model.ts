@@ -53,7 +53,7 @@ export interface Span {
 export const DECORATED: State[] = ["unread", "skimmed", "fading", "understood"];
 
 export const LABELS: Record<State, string> = {
-  unread: "Nobody has checked this",
+  unread: "Nobody has verified this",
   skimmed: "Only skimmed",
   fading: "Understanding is fading",
   understood: "Understood",

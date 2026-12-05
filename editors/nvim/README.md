@@ -2,7 +2,7 @@
 
 Colours the sign column by how well your team understands AI-written code, like the [Grok-map](https://github.com/Aadithya-kl/grokmap) VS Code extension:
 
-- **red**: nobody has checked it
+- **red**: nobody has verified it
 - **orange**: only skimmed
 - **yellow**: understanding is fading
 - **green**: someone has shown they understand it

@@ -22,7 +22,7 @@
 
 🌐 **English** · [简体中文](docs/i18n/README.zh-CN.md) · [繁體中文](docs/i18n/README.zh-TW.md) · [日本語](docs/i18n/README.ja.md) · [한국어](docs/i18n/README.ko.md) · [Español](docs/i18n/README.es.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [Deutsch](docs/i18n/README.de.md) · [Français](docs/i18n/README.fr.md) · [Русский](docs/i18n/README.ru.md) · [हिन्दी](docs/i18n/README.hi.md) · [தமிழ்](docs/i18n/README.ta.md)
 
-<img src="docs/demo.gif" alt="A coding agent calls Grok-map before editing a payments module, sees risk: very high because 35 AI-written lines were never checked, keeps the change small, quizzes the developer and records the result; in the editor the gutter turns from red to green" width="900">
+<img src="docs/demo.gif" alt="A coding agent calls Grok-map before editing a payments module, sees risk: very high because 35 AI-written lines were never verified, keeps the change small, quizzes the developer and records the result; in the editor the gutter turns from red to green" width="900">
 
 </div>
 
@@ -51,7 +51,7 @@ Grok-map · shopcart @ c3088b29ff
     understood         83  (38%)
     fading             21
     skimmed            73
-    nobody checked     41
+    nobody verified     41
   Critical paths       40.7% debt over 86 lines
   Understood by        alex@example.com (53), priya@example.com (51)
 
@@ -184,7 +184,7 @@ The [Grok-map extension](editors/vscode) adds a **Grok-map panel** to the sideba
 
 ![The Grok-map panel in VS Code](docs/vscode-panel.png)
 
-In the editor margin, every AI-written line is coloured: **red** where nobody has checked it, **orange** where it was only skimmed, **yellow** where understanding is fading, **green** where someone has shown they understand it. Hover a block to see which agent wrote it, in which commit, and who understands it. The status bar shows the file's debt. It follows your edits as you type, and works in VS Code, Cursor, Windsurf and VSCodium.
+In the editor margin, every AI-written line is coloured: **red** where nobody has verified it, **orange** where it was only skimmed, **yellow** where understanding is fading, **green** where someone has shown they understand it. Hover a block to see which agent wrote it, in which commit, and who understands it. The status bar shows the file's debt. It follows your edits as you type, and works in VS Code, Cursor, Windsurf and VSCodium.
 
 [![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/aadithya-kl.grokmap.svg?label=VS%20Code%20Marketplace&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
 [![Installs](https://vsmarketplacebadges.dev/installs-short/aadithya-kl.grokmap.svg?label=installs&color=0098FF)](https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap)
@@ -223,12 +223,12 @@ Commit `.grokmap/ledger.jsonl` so your whole team shares one map. It's one JSON 
 | `grokmap diff [--base origin/main]` | The AI-written lines a branch adds and how many are understood. `--markdown` for a PR comment, `--max-unread N` (or `--max-unread-critical N`, for critical paths only) to gate merges. |
 | `grokmap trend [--by week\|month] [--commits [--first-parent]]` | How much of the code added over time was written by each agent; `--commits` counts commits instead of lines, `--first-parent` each merged change once. |
 | `grokmap who <path>` | Who understands the AI-written code in a file or folder, and whether its owners have checked it. |
-| `grokmap digest [--days 7]` | What changed this week: new AI-written code, what the team checked, the understood-% trend, and what's still unchecked (with owners). Markdown for a team update. |
+| `grokmap digest [--days 7]` | What changed this week: new AI-written code, what the team checked, the understood-% trend, and what's still unverified (with owners). Markdown for a team update. |
 | `grokmap check [--max-debt 40] [--critical]` | Exits 1 above the limit. For CI. On a shallow clone it exits 2 instead of guessing (`--allow-shallow` to check anyway; `diff --max-unread` and `badge` do the same). |
 | `grokmap badge` | An SVG badge for your README: ![comprehension debt badge](docs/badge-example.svg) (`--json` for a shields.io endpoint). |
 | `grokmap init [--ci]` | Adds config, ledger and `.gitattributes`; `--ci` also adds a GitHub workflow (PR comments, badge, weekly digest). |
 | `grokmap lines FILE` | Per-line states for one file, as an editor sees it (`--json`, `--stdin` for unsaved text). Used by the VS Code extension. |
-| `grokmap hook install` | Pre-push reminder when you push AI-written lines nobody has checked (`--block` to stop the push instead). |
+| `grokmap hook install` | Pre-push reminder when you push AI-written lines nobody has verified (`--block` to stop the push instead). |
 | `grokmap hook install --trailer` | Adds `Assisted-by: <agent>` to commits your coding agent makes (Claude Code is detected automatically; for others set `GROKMAP_AGENT`), so detection never misses them. Never blocks a commit. |
 | `grokmap ignore PATH…` | Leave files or folders out of Grok-map (adds them to `exclude` in `.grokmap.toml`; `--remove` undoes it). |
 | `grokmap critical PATH…` | Mark files or folders as critical paths: listed first, with their own quiz (`quiz --critical`). `--remove` undoes it. |
@@ -266,15 +266,15 @@ jobs:
         with:
           badge: ${{ github.event_name == 'push' }}
           digest: ${{ github.event_name == 'schedule' }}
-          # max-unread-critical: 0   # fail a PR that adds unchecked AI code on a critical path
-          # max-unread: 200          # fail a PR that adds more than 200 unchecked AI lines
+          # max-unread-critical: 0   # fail a PR that adds unverified AI code on a critical path
+          # max-unread: 200          # fail a PR that adds more than 200 unverified AI lines
           # max-debt: 40             # fail when the repository is above 40% debt
 ```
 
 - **Pull requests:** one comment, kept up to date, with the AI-written lines the PR adds, how many anyone understands, which are on critical paths, and the owners to ask.
 - **Pushes to main:** refreshes a README badge on the `grokmap-badge` branch. Add it to your README with
   `[![comprehension debt](https://raw.githubusercontent.com/OWNER/REPO/grokmap-badge/grokmap-badge.svg)](https://github.com/Aadithya-kl/grokmap)`
-- **Mondays:** a digest comment on a "Grok-map weekly digest" issue: new AI code, what the team checked, the trend, and what's still unchecked. Close the issue to stop it.
+- **Mondays:** a digest comment on a "Grok-map weekly digest" issue: new AI code, what the team checked, the trend, and what's still unverified. Close the issue to stop it.
 
 Everything is report-only until you set a limit.
 
@@ -284,12 +284,12 @@ On every pull request it posts **one comment** (and keeps it up to date) like th
 >
 > This change adds **5 AI-written lines** (claude 5) and 1 human-written line. **4 of the AI lines (80%)** have been understood by someone on the team.
 >
-> | File | AI lines | Understood | Not checked |
+> | File | AI lines | Understood | Not verified |
 > |---|---:|---:|---:|
 > | `src/shopcart/pricing.py` | 1 | 0 | 1 |
 > | `src/shopcart/loyalty.py` | 4 | 4 | 0 |
 >
-> Before merging, the author can ask their coding agent to run `grokmap quiz --diff origin/main` for a 2-minute quiz on the unchecked lines.
+> Before merging, the author can ask their coding agent to run `grokmap quiz --diff origin/main` for a 2-minute quiz on the unverified lines.
 
 It also writes the repo summary to the job page, uploads the heatmap as an artifact, caches blame results between runs, and exposes `debt` and `ai-lines` as outputs. Everything is report-only unless you set a limit. Other inputs: `critical: true` makes `max-debt` apply only to the critical paths in `.grokmap.toml`; `working-directory` runs it in a folder of the workspace (for example when `actions/checkout` used `path:`); `comment: false` turns the comment off.
 
@@ -325,7 +325,7 @@ It also writes the repo summary to the job page, uploads the heatmap as an artif
 
    **Squash merges:** a squash commit keeps the co-author trailers of the commits in it, so one agent trailer anywhere in a pull request makes the whole squashed pull request count as AI-written, including lines a person wrote. For accurate numbers, rebase-merge (or merge) instead, or analyse the branch before it's squashed.
 3. **Understanding.** Each ledger record stores a short key for every line a person was quizzed on, made from the line and the lines around it. A line is *understood* when someone passed a quiz on it and neither it nor its neighbours have changed since (whitespace aside), so an edit, or an identical line added somewhere else later, needs checking again. It is *skimmed* for a low score or a `review`, *fading* when the pass is older than `decay_days`.
-4. **Debt** = unread AI lines + ½ × (skimmed + fading) AI lines, divided by all meaningful lines. Human-written code counts as zero debt, so a repository that's mostly human has low debt even if nobody has checked its AI code; `status` also shows the plainer number, the share of AI-written lines someone has understood.
+4. **Debt** = unread AI lines + ½ × (skimmed + fading) AI lines, divided by all meaningful lines. Human-written code counts as zero debt, so a repository that's mostly human has low debt even if nobody has verified its AI code; `status` also shows the plainer number, the share of AI-written lines someone has understood.
 
 `grokmap trend` uses `git log --numstat` with the same detection, so you can see when AI started writing most of your code. Lines count in the week or month (UTC) of their author date, so rebased work keeps its original date. Results are cached in git's directory, and later runs read only the new commits.
 

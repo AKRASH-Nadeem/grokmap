@@ -23,7 +23,7 @@ def _pct(n: int, d: int) -> str:
 
 
 def riskiest(res: Result, top: int = 3) -> list[str]:
-    """Files with the most unchecked AI lines, critical paths first."""
+    """Files with the most unverified AI lines, critical paths first."""
     files = [p for p, s in res.files.items() if s.unread]
     return sorted(files, key=lambda p: (p not in res.critical_files, -res.files[p].unread, p))[:top]
 
@@ -63,7 +63,7 @@ def render(root: Path, cfg: Config, res: Result, head: str | None, shallow: bool
     out.append(f"   {t.understood:,} lines understood ({_pct(t.understood, t.ai)} of the AI code)")
     if t.skimmed or t.fading:
         out.append(f"   {t.skimmed + t.fading:,} only skimmed or fading")
-    out.append(f"   {color(f'{t.unread:,} lines nobody has checked', '31' if t.unread else '32')}")
+    out.append(f"   {color(f'{t.unread:,} lines nobody has verified', '31' if t.unread else '32')}")
     out.append(f"   Comprehension debt: {bold(f'{t.debt_pct:.1f}%')}")
     out.append("")
 
@@ -76,7 +76,7 @@ def render(root: Path, cfg: Config, res: Result, head: str | None, shallow: bool
     width = max(len(p) for p in risky)
     for p in risky:
         s = res.files[p]
-        notes = [f"{s.unread:,} unchecked"]
+        notes = [f"{s.unread:,} unverified"]
         if p in res.critical_files:
             notes.append("critical path")
         who = owners.owners_for(p, owner_rules)

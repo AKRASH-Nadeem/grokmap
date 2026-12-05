@@ -267,7 +267,7 @@ def who_understands(
     use comprehension_risk.
 
     Returns {"path", "understood_by" (person -> lines they passed a quiz, explanation or review on), "ai_lines",
-    "unread" (AI-written lines nobody has checked), "recent_committers": [{"name", "commits"}], "note"}.
+    "unread" (AI-written lines nobody has verified), "recent_committers": [{"name", "commits"}], "note"}.
     Committing code is not counted as understanding it: only recorded quizzes, explanations and reviews are."""
     return m.WhoUnderstands.model_validate(agent_tools.who_understands(path, repo))
 

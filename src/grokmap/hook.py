@@ -1,6 +1,6 @@
 """`grokmap hook`: git hooks.
 
-- pre-push (default): reminds you about AI-written code nobody has checked. It only reads: it
+- pre-push (default): reminds you about AI-written code nobody has verified. It only reads: it
   never changes the ledger or blocks a push unless installed with --block. `git push --no-verify`
   skips it, like any pre-push hook.
 - prepare-commit-msg (--trailer): when a commit is made by a coding agent, adds an
@@ -165,7 +165,7 @@ def install(root: Path, block: bool = False, force: bool = False, global_hooks: 
         return False, f"{path} already exists and was not written by grokmap. Re-run with --force to replace it."
     safe_write(path, script(block), d, mode=0o755)
     how = "blocks the push" if block else "prints a reminder (the push still goes through)"
-    msg = f"Installed {path}. Before each push it {how} when you push AI-written lines nobody has checked."
+    msg = f"Installed {path}. Before each push it {how} when you push AI-written lines nobody has verified."
     if _in_tool_cache():
         msg += (
             " Note: grokmap is running from a uv/pipx cache; if that cache is cleaned, the hook uses `grokmap` on PATH, "

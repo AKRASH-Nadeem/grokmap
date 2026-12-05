@@ -101,7 +101,7 @@ test("paints the gutter from grokmap lines, and follows unsaved edits", { skip: 
   await waitForPaint();
   const all = [...painted.values()].flat();
   assert.ok(all.length > 0, `nothing painted; log: ${infos.join(" | ")}`);
-  assert.ok(all.some((s) => /Nobody has checked this|Understood/.test(s.hover)));
+  assert.ok(all.some((s) => /Nobody has verified this|Understood/.test(s.hover)));
   const firstStart = Math.min(...all.map((s) => s.start));
 
   // insert two lines at the top of the unsaved buffer: every block moves down by two

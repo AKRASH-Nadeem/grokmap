@@ -41,3 +41,14 @@ def test_action_installs_a_hash_locked_build_backend():
     for pin in pins:
         assert "==" in pin and pin.endswith("\\"), pin  # every pin is followed by its --hash lines
     assert action.count(" status ") == 1, "the Action should scan once for JSON and summary"
+
+
+def test_one_word_for_the_unverified_state():
+    """User-facing text says "not verified" / "unverified", never checked/unread variants."""
+    old = re.compile(r"\bnobody (has )?checked\b|\bnot checked\b|\bunchecked\b|\bnever checked\b", re.I)
+    src = ROOT / "src/grokmap"
+    files = [*src.glob("*.py"), src / "report_template.html", *(ROOT / "editors/vscode/src").glob("*.ts")]
+    hits = [
+        f"{f.name}:{n}" for f in files for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1) if old.search(line)
+    ]
+    assert not hits, hits

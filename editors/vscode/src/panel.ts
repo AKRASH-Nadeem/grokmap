@@ -843,7 +843,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     this.cancel?.cancel();
     this.targets = [];
     const diffBase = scope.startsWith("diff:") ? scope.slice(5) : undefined;
-    const title = diffBase ? tr("This branch") : scope === "critical:" ? tr("Critical paths") : scope ? path.basename(scope) : tr("Code nobody has checked");
+    const title = diffBase ? tr("This branch") : scope === "critical:" ? tr("Critical paths") : scope ? path.basename(scope) : tr("Code nobody has verified");
     this.set({ quiz: { scope, title, phase: "loading", message: tr("Finding the code to quiz you on…") } });
     try {
       const args = ["quiz", ...quizScopeArgs(scope), "--format", "json", "--max-lines", "160"];
@@ -976,7 +976,7 @@ export class GrokmapPanel implements vscode.WebviewViewProvider {
     this.setQuiz({ phase: "done", grades, score, verdict: verdict(score, pass), message: undefined, saved: undefined, committed: undefined, canCommit: false });
     // the ledger counts any record below the pass score as skimmed, so a zero isn't recorded
     if (score > 0) await this.record(score, this.state.quiz?.model ?? "VS Code's AI", method);
-    else this.setQuiz({ saved: tr("Nothing was recorded, so this code still counts as unchecked.") });
+    else this.setQuiz({ saved: tr("Nothing was recorded, so this code still counts as unverified.") });
   }
 
   private async record(score: number, modelName: string, method: Mode): Promise<void> {

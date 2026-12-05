@@ -203,7 +203,7 @@ def _markdown_summary(name, head, res, top: int) -> str:
         f"| Comprehension debt | **{t.debt_pct:.1f}%** |",
         f"| Written by AI | {t.ai:,} of {t.lines:,} lines ({t.ai_pct:.1f}%) |",
         f"| AI code understood | {t.understood:,} lines ({t.understood_pct_of_ai:.0f}%) |",
-        f"| Nobody has checked | {t.unread:,} lines |",
+        f"| Nobody has verified | {t.unread:,} lines |",
     ]
     if res.critical_files:
         lines.append(f"| Debt on critical paths | {res.critical.debt_pct:.1f}% |")
@@ -211,7 +211,7 @@ def _markdown_summary(name, head, res, top: int) -> str:
         lines.append(f"| Agents | {', '.join(f'{md_code(k)} ({v:,})' for k, v in t.tools.most_common())} |")
     risky = sorted(((p, s) for p, s in res.files.items() if s.debt > 0), key=lambda x: -x[1].debt)[:top]
     if risky:
-        lines += ["", "**Riskiest files**", "", "| File | AI lines | Unread | Debt |", "|---|---:|---:|---:|"]
+        lines += ["", "**Riskiest files**", "", "| File | AI lines | Not verified | Debt |", "|---|---:|---:|---:|"]
         lines += [f"| {md_code(p)} | {s.ai:,} | {s.unread:,} | {s.debt_pct:.0f}% |" for p, s in risky]
     return "\n".join(lines)
 
@@ -283,11 +283,11 @@ def cmd_diff(args) -> int:
             print(
                 f"grokmap diff vs {args.base}: {delta.ai:,} AI-written lines added "
                 f"({', '.join(f'{k} {v:,}' for k, v in delta.tools.most_common())}), "
-                f"{delta.understood:,} understood, {delta.unread:,} nobody has checked."
+                f"{delta.understood:,} understood, {delta.unread:,} nobody has verified."
             )
             for f in sorted(delta.files, key=lambda f: -f.unread):
                 if f.ai:
-                    print(f"  {f.path}: {f.ai} AI lines, {f.unread} unchecked")
+                    print(f"  {f.path}: {f.ai} AI lines, {f.unread} unverified")
             if delta.unread:
                 print(f"Quiz yourself: grokmap quiz --diff {args.base}")
     if args.max_unread is not None and delta.unread > args.max_unread:
@@ -295,7 +295,7 @@ def cmd_diff(args) -> int:
     if args.max_unread_critical is not None and delta.critical_unread > args.max_unread_critical:
         if not (args.json or args.markdown):
             print(
-                f"grokmap diff: {delta.critical_unread:,} unchecked AI-written line{prdiff._s(delta.critical_unread)} on critical paths "
+                f"grokmap diff: {delta.critical_unread:,} unverified AI-written line{prdiff._s(delta.critical_unread)} on critical paths "
                 f"(limit {args.max_unread_critical})."
             )
         return 1
@@ -465,7 +465,7 @@ def cmd_who(args) -> int:
 
     owned_by = owners.owners_of(matches, owners.rules(root, cfg))
     if owned_by:
-        marks = [f"{o} ({'checked' if owners.checked(o, dict(agg.people)) else 'not checked yet'})" for o in owned_by]
+        marks = [f"{o} ({'checked' if owners.checked(o, dict(agg.people)) else 'not verified yet'})" for o in owned_by]
         print(f"  Owners: {', '.join(marks)}")
     return 0
 
@@ -761,9 +761,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--base", default="origin/main", help="branch to compare with (default: origin/main)")
     s.add_argument("--markdown", action="store_true", help="markdown for a PR comment")
     s.add_argument("--json", action="store_true")
-    s.add_argument("--max-unread", type=int, help="exit 1 when more AI lines than this are unchecked")
+    s.add_argument("--max-unread", type=int, help="exit 1 when more AI lines than this are unverified")
     s.add_argument("--allow-shallow", action="store_true", help="decide even on a shallow clone (numbers will be incomplete)")
-    s.add_argument("--max-unread-critical", type=int, help="exit 1 when more AI lines than this are unchecked on critical paths")
+    s.add_argument("--max-unread-critical", type=int, help="exit 1 when more AI lines than this are unverified on critical paths")
     s.set_defaults(func=cmd_diff)
 
     s = sub.add_parser("badge", help="write an SVG README badge")
@@ -774,7 +774,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--allow-shallow", action="store_true", help="decide even on a shallow clone (numbers will be incomplete)")
     s.set_defaults(func=cmd_badge)
 
-    s = sub.add_parser("digest", help="what changed this week: new AI code, what the team checked, what's still unchecked")
+    s = sub.add_parser("digest", help="what changed this week: new AI code, what the team checked, what's still unverified")
     s.add_argument("--days", type=int, default=7, help="length of the period (default: 7)")
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=cmd_digest)
@@ -856,7 +856,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser(
         "hook",
-        help="install a pre-push reminder for AI-written code nobody has checked (or, with --trailer, tag agent commits)",
+        help="install a pre-push reminder for AI-written code nobody has verified (or, with --trailer, tag agent commits)",
     )
     s.add_argument("action", choices=("install", "uninstall", "run", "trailer"))
     s.add_argument(

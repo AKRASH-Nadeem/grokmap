@@ -178,7 +178,7 @@ def repo_status(repo: str | None = None, top: int = 10) -> dict:
 
 
 def comprehension_risk(paths: list[str], repo: str | None = None) -> dict:
-    """Per-path risk before an edit: how much is AI-written, how much nobody has checked, and what to do about it."""
+    """Per-path risk before an edit: how much is AI-written, how much nobody has verified, and what to do about it."""
     root, cfg = _root(repo)
     tracked = [tf.path for tf in gitutil.tracked_files(root)]
     wanted: dict[str, list[str]] = {}

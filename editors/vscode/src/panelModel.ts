@@ -117,7 +117,7 @@ export function riskyFiles(status: StatusJson, limit = 8): { list: RiskyFile[]; 
     });
   }
   // weight unread fully, skimmed and fading partly, the same way the debt score does
-  // critical paths come first, then the most unchecked (unread counts fully, skimmed and fading half)
+  // critical paths come first, then the most unverified (unread counts fully, skimmed and fading half)
   const crit = new Set(status.critical_files ?? []);
   for (const f of all) f.critical = crit.has(f.path);
   const weight = (f: RiskyFile) => f.unread + 0.5 * f.skimmed + 0.5 * f.fading;

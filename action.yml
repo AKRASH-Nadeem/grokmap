@@ -23,11 +23,11 @@ inputs:
     required: false
     default: "true"
   max-unread:
-    description: On pull requests, fail when the PR adds more than this many AI-written lines nobody has checked. Leave empty to only report.
+    description: On pull requests, fail when the PR adds more than this many AI-written lines nobody has verified. Leave empty to only report.
     required: false
     default: ""
   max-unread-critical:
-    description: On pull requests, fail when the PR adds more than this many unchecked AI-written lines on critical paths (set critical in .grokmap.toml). Leave empty to only report.
+    description: On pull requests, fail when the PR adds more than this many unverified AI-written lines on critical paths (set critical in .grokmap.toml). Leave empty to only report.
     required: false
     default: ""
   badge:
@@ -35,7 +35,7 @@ inputs:
     required: false
     default: "false"
   digest:
-    description: 'Set to "true" (for example on a weekly schedule) to write a digest of the last week: new AI code, what the team checked, what is still unchecked. Posted to the job summary and, with the issues write permission, as a comment on a "Grok-map weekly digest" issue.'
+    description: 'Set to "true" (for example on a weekly schedule) to write a digest of the last week: new AI code, what the team checked, what is still unverified. Posted to the job summary and, with the issues write permission, as a comment on a "Grok-map weekly digest" issue.'
     required: false
     default: "false"
   digest-days:
@@ -248,7 +248,7 @@ runs:
         fi
         if [ -z "$num" ]; then
           num=$(gh issue create --title "$title" \
-                --body "Grok-map posts a short digest here every week: new AI-written code, what the team checked, and what is still unchecked. Close this issue to stop it." \
+                --body "Grok-map posts a short digest here every week: new AI-written code, what the team checked, and what is still unverified. Close this issue to stop it." \
                 2>/dev/null | sed -n 's#.*/issues/\([0-9]*\)$#\1#p') || true
         fi
         if [ -n "$num" ]; then

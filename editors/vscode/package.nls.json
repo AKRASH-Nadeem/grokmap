@@ -4,7 +4,7 @@
   "command.chooseRepo": "Switch repository…",
   "command.closeRepo": "Close repository",
   "command.refreshPanel": "Refresh panel",
-  "command.quizNobodyChecked": "Quiz me on code nobody checked",
+  "command.quizNobodyChecked": "Quiz me on code nobody verified",
   "command.installCli": "Install the Grok-map command-line tool",
   "command.welcome": "Get started",
   "command.quiz": "Quiz me on this file",
@@ -25,7 +25,7 @@
   "walkthrough.repo.title": "Pick a repository",
   "walkthrough.repo.description": "Open the Grok-map panel and choose any git repository. It doesn't need to be open as a folder.\n[Choose a repository](command:grokmap.chooseRepo)",
   "walkthrough.quiz.title": "Take your first quiz",
-  "walkthrough.quiz.description": "Three questions on code an AI wrote. Questions are written and graded by the AI model you already have in VS Code, or by your coding assistant.\n[Quiz me on code nobody checked](command:grokmap.quizNobodyChecked)",
+  "walkthrough.quiz.description": "Three questions on code an AI wrote. Questions are written and graded by the AI model you already have in VS Code, or by your coding assistant.\n[Quiz me on code nobody verified](command:grokmap.quizNobodyChecked)",
   "walkthrough.share.title": "Share it with your team",
   "walkthrough.share.description": "Your result is saved in .grokmap/ledger.jsonl. Commit it (the panel has a button) and the whole team's gutter turns green for that code."
 }

@@ -1,7 +1,7 @@
 """`grokmap digest`: what changed over the last week (or N days), as markdown for a team.
 
 Used by the GitHub Action's weekly digest: how much new code AI wrote, how much the team
-checked, how the understood share moved, and what is still unchecked (with owners).
+checked, how the understood share moved, and what is still unverified (with owners).
 """
 
 from __future__ import annotations
@@ -94,13 +94,13 @@ def render_markdown(d: dict) -> str:
         f"| Lines checked this period | {d['checked_lines']:,}"
         + (f" by {len(d['checked_by'])} {'person' if len(d['checked_by']) == 1 else 'people'}" if d["checked_by"] else "")
         + " |",
-        f"| Still unchecked | {d['unread']:,} AI-written line{_s(d['unread'])} |",
+        f"| Still unverified | {d['unread']:,} AI-written line{_s(d['unread'])} |",
     ]
     if d["checked_by"]:
         thanks = ", ".join(f"{md_code(who)} ({n:,})" for who, n in list(d["checked_by"].items())[:5])
         out += ["", f"Checked this period: {thanks}."]
     if d["still_unchecked"]:
-        out += ["", "**Where to look next**", "", "| File | Unchecked | Owners |", "|---|---:|---|"]
+        out += ["", "**Where to look next**", "", "| File | Unverified | Owners |", "|---|---:|---|"]
         for f in d["still_unchecked"]:
             flag = " 🔥" if f["critical"] else ""
             who = ", ".join(md_code(o) for o in f["owners"]) or "—"

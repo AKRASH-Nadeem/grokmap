@@ -16,7 +16,7 @@ M.config = {
 }
 
 local LABELS = {
-  unread = "Nobody has checked this",
+  unread = "Nobody has verified this",
   skimmed = "Only skimmed",
   fading = "Understanding is fading",
   understood = "Understood",

@@ -11,7 +11,7 @@ WORKFLOW = """\
 # Grok-map: https://github.com/Aadithya-kl/grokmap
 # - pull requests: one comment with the AI-written lines the PR adds and how many anyone understands
 # - pushes to {branch}: refreshes the README badge on the grokmap-badge branch
-# - Mondays: a weekly digest issue (new AI code, what the team checked, what's still unchecked)
+# - Mondays: a weekly digest issue (new AI code, what the team checked, what's still unverified)
 # Everything is report-only. Uncomment a limit below to make it fail.
 name: grokmap
 
@@ -45,8 +45,8 @@ jobs:
         with:
           badge: ${{{{ github.event_name == 'push' }}}}
           digest: ${{{{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}}}
-          # max-unread-critical: 0   # fail a PR that adds unchecked AI code on a critical path
-          # max-unread: 200          # fail a PR that adds more than 200 unchecked AI lines
+          # max-unread-critical: 0   # fail a PR that adds unverified AI code on a critical path
+          # max-unread: 200          # fail a PR that adds more than 200 unverified AI lines
           # max-debt: 40             # fail when the whole repository is above 40% debt
 """
 

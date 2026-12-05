@@ -30,7 +30,7 @@ class LineStats(_Model):
     understood: int = Field(description="AI-written lines someone has shown they understand.")
     fading: int = Field(description="AI-written lines understood more than 180 days ago.")
     skimmed: int = Field(description="AI-written lines only reviewed, or quizzed with a low score.")
-    unread: int = Field(description="AI-written lines nobody has checked.")
+    unread: int = Field(description="AI-written lines nobody has verified.")
     debt_lines: float = Field(description="unread + half of skimmed and fading.")
     debt_pct: float = Field(description="Comprehension debt: debt_lines as a percentage of all lines.")
     ai_pct: float = Field(description="Share of lines written by AI, in percent.")
@@ -105,7 +105,7 @@ class WhoUnderstands(_Model):
     understood_by: dict[str, int] = Field(description="Person -> AI-written lines they passed a quiz, explanation or review on.")
     owners: list[str] = Field(default_factory=list, description="Who should understand it, from .grokmap.toml or CODEOWNERS.")
     ai_lines: int
-    unread: int = Field(description="AI-written lines nobody has checked.")
+    unread: int = Field(description="AI-written lines nobody has verified.")
     recent_committers: list[Committer] = Field(description="Most frequent recent committers. Committing is not understanding.")
     note: str
 
