@@ -200,6 +200,10 @@ Search **Grok-map** in the Extensions panel and click **Install**, or run `code 
 
 [grokmap.nvim](editors/nvim) colours the sign column the same way, with `:GrokmapHover` (who wrote this line, who understands it), `:GrokmapQuiz`, and a statusline component. See [its README](editors/nvim/README.md) for lazy.nvim setup.
 
+### JetBrains IDEs
+
+The [Grok-map plugin](editors/jetbrains) for IntelliJ IDEA, PyCharm, WebStorm, GoLand and the other JetBrains IDEs (2025.3 or newer) colours the gutter by who understands each AI-written line, follows unsaved edits, adds a **Grok-map** tool window with the riskiest files, and **Tools > Grok-map > Quiz Me on This File** writes the quiz brief for your coding agent. It needs the CLI (`pipx install grokmap`). Until it is on the JetBrains Marketplace, install the zip from the [latest release](https://github.com/Aadithya-kl/grokmap/releases/latest) with *Settings > Plugins > ⚙ > Install Plugin from Disk*.
+
 ## Quick start
 
 ```bash
@@ -378,7 +382,7 @@ To *grok* is to understand something so thoroughly it becomes part of you. This 
 
 ## Roadmap
 
-Ideas the project wants help with are tracked as [issues](https://github.com/Aadithya-kl/grokmap/issues). The [good first issues](https://github.com/Aadithya-kl/grokmap/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) are small and well scoped. The biggest ones: detection for more agents, a JetBrains plugin, and following understanding through files that are split or merged (renames already work).
+Ideas the project wants help with are tracked as [issues](https://github.com/Aadithya-kl/grokmap/issues). The [good first issues](https://github.com/Aadithya-kl/grokmap/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) are small and well scoped. The biggest ones: detection for more agents, and following understanding through files that are split or merged (renames already work).
 
 ## Contributing
 

@@ -30,6 +30,16 @@ updates:
       # TypeScript 7 breaks the build and typescript-eslint 8 doesn't support it yet
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: gradle
+    directory: /editors/jetbrains
+    schedule:
+      interval: monthly
+    groups:
+      gradle:
+        patterns: ["*"]
+    ignore:
+      # the Kotlin plugin matches the oldest IDE's bundled stdlib (2025.3: 2.2.20); bump it with since-build
+      - dependency-name: "org.jetbrains.kotlin.jvm"
   - package-ecosystem: docker
     directory: /
     schedule:

@@ -1,0 +1,61 @@
+# Ships the JetBrains plugin for a release tag: builds and verifies it, attaches the zip to the
+# GitHub release, and publishes it to the JetBrains Marketplace when the JETBRAINS_MARKETPLACE_TOKEN
+# secret is set. (JetBrains wants the very first version uploaded by hand on plugins.jetbrains.com.)
+name: jetbrains
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to ship, e.g. v0.8.2
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jetbrains-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  jetbrains:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # attach the zip to the release
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    defaults:
+      run:
+        working-directory: editors/jetbrains
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: The plugin version matches the tag
+        run: test "v$(sed -n 's/^pluginVersion *= *//p' gradle.properties)" = "$TAG"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: "9.8.0"
+      - run: gradle --console=plain test buildPlugin verifyPlugin
+      - name: Attach the plugin to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes ""
+          gh release upload "$TAG" build/distributions/*.zip --clobber
+      - name: Publish to the JetBrains Marketplace
+        env:
+          JETBRAINS_MARKETPLACE_TOKEN: ${{ secrets.JETBRAINS_MARKETPLACE_TOKEN }}
+        run: |
+          if [ -z "$JETBRAINS_MARKETPLACE_TOKEN" ]; then
+            echo "::notice title=jetbrains::No JETBRAINS_MARKETPLACE_TOKEN secret, so not published. The zip is on the GitHub release."
+            exit 0
+          fi
+          gradle --console=plain publishPlugin

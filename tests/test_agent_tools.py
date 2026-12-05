@@ -148,6 +148,9 @@ def test_all_version_numbers_agree():
         server["packages"][0]["version"],
         json.loads((root / "plugins/grokmap/.claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"],
         json.loads((root / "editors/vscode/package.json").read_text(encoding="utf-8"))["version"],
+        re.search(
+            r"^pluginVersion\s*=\s*(\S+)", (root / "editors/jetbrains/gradle.properties").read_text(encoding="utf-8"), re.M
+        )[1],
         grokmap.__version__,
     }
     assert len(versions) == 1, versions

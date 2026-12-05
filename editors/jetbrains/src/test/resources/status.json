@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "repo": "demo",
+  "head": "0d04d5f70e7776d6bfa560b1140450844ad5d4f0",
+  "total": {
+    "lines": 255,
+    "human": 37,
+    "ai": 218,
+    "understood": 83,
+    "fading": 0,
+    "skimmed": 73,
+    "unread": 62,
+    "debt_lines": 98.5,
+    "debt_pct": 38.6,
+    "ai_pct": 85.5,
+    "tools": {
+      "claude": 141,
+      "copilot": 56,
+      "cursor": 21
+    },
+    "people": {
+      "priya@example.com": 51,
+      "alex@example.com": 32
+    }
+  },
+  "critical": {
+    "lines": 86,
+    "human": 0,
+    "ai": 86,
+    "understood": 51,
+    "fading": 0,
+    "skimmed": 0,
+    "unread": 35,
+    "debt_lines": 35.0,
+    "debt_pct": 40.7,
+    "ai_pct": 100.0,
+    "tools": {
+      "claude": 86
+    },
+    "people": {
+      "priya@example.com": 51
+    }
+  },
+  "critical_files": [
+    "src/shopcart/payments/__init__.py",
+    "src/shopcart/payments/client.py",
+    "src/shopcart/payments/retry.py"
+  ],
+  "excluded_files": 2,
+  "skipped_files": 0,
+  "files": {
+    "README.md": {
+      "lines": 2,
+      "human": 2,
+      "ai": 0,
+      "understood": 0,
+      "fading": 0,
+      "skimmed": 0,
+      "unread": 0,
+      "debt_lines": 0.0,
+      "debt_pct": 0.0,
+      "ai_pct": 0.0,
+      "tools": {},
+      "people": {}
+    },
+    "src/shopcart/api/auth.py": {
+      "lines": 23,
+      "human": 0,
+      "ai": 23,
+      "understood": 0,
+      "fading": 0,
+      "skimmed": 23,
+      "unread": 0,
+      "debt_lines": 11.5,
+      "debt_pct": 50.0,
+      "ai_pct": 100.0,
+      "tools": {
+        "copilot": 23
+      },
+      "people": {}
+    },
+    "src/shopcart/api/routes.py": {
+      "lines": 33,
+      "human": 0,
+      "ai": 33,
+      "understood": 0,
+      "fading": 0,
+      "skimmed": 33,
+      "unread": 0,
+      "debt_lines": 16.5,
+      "debt_pct": 50.0,
+      "ai_pct": 100.0,
+      "tools": {
+        "copilot": 33
+      },
+      "people": {}
+    },
+    "src/shopcart/cart.py": {
+      "lines": 25,
+      "human": 25,
+      "ai": 0,
+      "understood": 0,
+      "fading": 0,
+      "skimmed": 0,
+      "unread": 0,
+      "debt_lines": 0.0,
+      "debt_pct": 0.0,
+      "ai_pct": 0.0,
+      "tools": {},
+      "people": {}
+    },
+    "src/shopcart/money.py": {
+      "lines": 9,
+      "human": 9,
+      "ai": 0,
+      "understood": 0,
+      "fading": 0,
+      "skimmed": 0,
+      "unread": 0,
+      "debt_lines": 0.0,
+      "debt_pct": 0.0,
+      "ai_pct": 0.0,
+      "tools": {},
+      "people": {}
+    },
+    "src/shopcart/payments/__init__.py": {
+      "lines": 2,
+      "human": 0,
+      "ai": 2,
+      "understood": 0,
+      "fading": 0,
+      "skimmed": 0,
+      "unread": 2,
+      "debt_lines": 2.0,
+      "debt_pct": 100.0,
+      "ai_pct": 100.0,
+      "tools": {
+        "claude": 2
+      },
+      "people": {}
+    },
+    "src/shopcart/payments/client.py": {
+      "lines": 64,
+      "human": 0,
+      "ai": 64,
+      "understood": 31,
+      "fading": 0,
+      "skimmed": 0,
+      "unread": 33,
+      "debt_lines": 33.0,
+      "debt_pct": 51.6,
+      "ai_pct": 100.0,
+      "tools": {
+        "claude": 64
+      },
+      "people": {
+        "priya@example.com": 31
+      }
+    },
+    "src/shopcart/payments/retry.py": {
+      "lines": 20,
+      "human": 0,
+      "ai": 20,
+      "understood": 20,
+      "fading": 0,
+      "skimmed": 0,
+      "unread": 0,
+      "debt_lines": 0.0,
+      "debt_pct": 0.0,
+      "ai_pct": 100.0,
+      "tools": {
+        "claude": 20
+      },
+      "people": {
+        "priya@example.com": 20
+      }
+    },
+    "src/shopcart/pricing.py": {
+      "lines": 33,
+      "human": 1,
+      "ai": 32,
+      "understood": 32,
+      "fading": 0,
+      "skimmed": 0,
+      "unread": 0,
+      "debt_lines": 0.0,
+      "debt_pct": 0.0,
+      "ai_pct": 97.0,
+      "tools": {
+        "claude": 32
+      },
+      "people": {
+        "alex@example.com": 32
+      }
+    },
+    "src/shopcart/reports.py": {
+      "lines": 21,
+      "human": 0,
+      "ai": 21,
+      "understood": 0,
+      "fading": 0,
+      "skimmed": 0,
+      "unread": 21,
+      "debt_lines": 21.0,
+      "debt_pct": 100.0,
+      "ai_pct": 100.0,
+      "tools": {
+        "cursor": 21
+      },
+      "people": {}
+    },
+    "tests/test_money.py": {
+      "lines": 6,
+      "human": 0,
+      "ai": 6,
+      "understood": 0,
+      "fading": 0,
+      "skimmed": 0,
+      "unread": 6,
+      "debt_lines": 6.0,
+      "debt_pct": 100.0,
+      "ai_pct": 100.0,
+      "tools": {
+        "claude": 6
+      },
+      "people": {}
+    },
+    "tests/test_pricing.py": {
+      "lines": 17,
+      "human": 0,
+      "ai": 17,
+      "understood": 0,
+      "fading": 0,
+      "skimmed": 17,
+      "unread": 0,
+      "debt_lines": 8.5,
+      "debt_pct": 50.0,
+      "ai_pct": 100.0,
+      "tools": {
+        "claude": 17
+      },
+      "people": {}
+    }
+  }
+}

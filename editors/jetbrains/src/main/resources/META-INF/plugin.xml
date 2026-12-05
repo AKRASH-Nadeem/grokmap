@@ -1,0 +1,46 @@
+<idea-plugin>
+    <id>io.github.aadithyakl.grokmap</id>
+    <name>Grok-map</name>
+    <vendor url="https://github.com/Aadithya-kl/grokmap">K. L. Aadithya</vendor>
+
+    <description><![CDATA[
+<p>Find the AI-written code nobody on your team understands, and pay that comprehension debt down with quick quizzes from your coding agent.</p>
+<ul>
+  <li><b>Gutter:</b> AI-written lines are colored by whether anyone has shown they understand them
+      (red: not verified, amber: skimmed or fading, green: understood). Hover a strip for the agent, the commit and who understands it.
+      Colors follow your unsaved edits.</li>
+  <li><b>Grok-map tool window:</b> the repository's comprehension debt and its riskiest files.</li>
+  <li><b>Quiz Me on This File:</b> writes a quiz brief for your coding agent (Claude Code, Copilot, Junie and others) and copies it for you.</li>
+</ul>
+<p>Needs the <code>grokmap</code> command-line tool, version 0.8 or newer: <code>pipx install grokmap</code>.
+Everything runs locally; no code leaves your machine.</p>
+]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="io.github.aadithyakl.grokmap.GrokmapStartup"/>
+        <postStartupActivity implementation="io.github.aadithyakl.grokmap.CliCheck"/>
+        <applicationConfigurable parentId="tools" instance="io.github.aadithyakl.grokmap.GrokmapConfigurable"
+                                 id="io.github.aadithyakl.grokmap.settings" displayName="Grok-map"/>
+        <toolWindow id="Grok-map" anchor="right" icon="/icons/grokmap.svg"
+                    factoryClass="io.github.aadithyakl.grokmap.GrokmapToolWindowFactory"/>
+        <notificationGroup id="Grok-map" displayType="BALLOON"/>
+    </extensions>
+
+    <actions>
+        <group id="Grokmap.Menu" text="Grok-Map" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action id="Grokmap.QuizFile" class="io.github.aadithyakl.grokmap.QuizFileAction"
+                    text="Quiz Me on This File" description="Write a Grok-map quiz brief for your coding agent"/>
+            <action id="Grokmap.Refresh" class="io.github.aadithyakl.grokmap.RefreshAction"
+                    text="Refresh Gutter Colors" description="Read authorship and understanding again"/>
+            <action id="Grokmap.ToggleGutter" class="io.github.aadithyakl.grokmap.ToggleGutterAction"
+                    text="Hide Gutter Colors" description="Show or hide Grok-map's gutter colors"/>
+        </group>
+        <reference ref="Grokmap.QuizFile">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+        </reference>
+    </actions>
+</idea-plugin>
