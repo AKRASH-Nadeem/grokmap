@@ -83,3 +83,11 @@ def test_types_vscode_matches_the_engine():
     types = pkg["devDependencies"]["@types/vscode"].lstrip("^~>=")
     assert types.split(".")[:2] == engine.split(".")[:2], (types, engine)
     assert '"@types/vscode"' in _read(".github/dependabot.yml")
+
+
+def test_action_metadata_fits_the_marketplace():
+    import yaml
+
+    meta = yaml.safe_load(_read("action.yml"))
+    assert len(meta["description"]) < 125  # GitHub refuses to list a longer one
+    assert meta["branding"]["icon"] and meta["branding"]["color"]

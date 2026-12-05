@@ -1,5 +1,5 @@
 name: grokmap
-description: Measure comprehension debt (AI-written code nobody has shown they understand), publish the heatmap, and optionally fail above a limit.
+description: Find AI-written code nobody on your team understands, comment on pull requests, and gate merges on the result.
 author: K. L. Aadithya
 branding:
   icon: map
