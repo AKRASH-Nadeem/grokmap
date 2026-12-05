@@ -48,14 +48,15 @@ jobs:
         with:
           python-version: "3.12"
       - name: Wait until PyPI serves grokmap ${{ env.TAG }} (only a tested release gets there)
+        # pip itself is the check: the JSON API can show a release minutes before the simple index
+        # pip reads (and its CDN cache) does, so polling the JSON API let the install fail
         run: |
           v="${TAG#v}"
           for i in $(seq 1 90); do
-            if curl -fsS "https://pypi.org/pypi/grokmap/$v/json" > /dev/null; then echo "available"; exit 0; fi
+            if python -m pip install --quiet --no-cache-dir "grokmap==$v"; then echo "installed grokmap $v"; exit 0; fi
             sleep 20
           done
           echo "grokmap $v is not on PyPI: the Python release failed or is still running" && exit 1
-      - run: python -m pip install "grokmap==${TAG#v}"
       - run: python ../../scripts/make_demo.py "$RUNNER_TEMP/demo" --with-ledger
       - run: npm ci
       - run: npm test

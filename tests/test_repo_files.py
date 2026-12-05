@@ -67,3 +67,9 @@ def test_ci_runs_the_vscode_smoke_test():
     ci = _read(".github/workflows/ci.yml")
     pkg = _read("editors/vscode/package.json")
     assert "xvfb-run -a npm run test:smoke" in ci and '"test:smoke"' in pkg and "@vscode/test-electron" in pkg
+
+
+def test_extension_release_waits_with_pip_not_the_json_api():
+    wf = _read(".github/workflows/extension.yml")
+    wait = wf.split("Wait until PyPI serves", 1)[1].split("- run:", 1)[0]
+    assert "pip install" in wait and "/json" not in wait
