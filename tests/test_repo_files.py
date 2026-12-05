@@ -61,3 +61,9 @@ def test_site_uses_video_and_pages_copies_files_that_exist():
     pages = _read(".github/workflows/pages.yml")
     copied = [w for line in pages.splitlines() if "cp docs/" in line for w in line.split() if w.startswith("docs/")]
     assert copied and all((ROOT / w).is_file() for w in copied), copied
+
+
+def test_ci_runs_the_vscode_smoke_test():
+    ci = _read(".github/workflows/ci.yml")
+    pkg = _read("editors/vscode/package.json")
+    assert "xvfb-run -a npm run test:smoke" in ci and '"test:smoke"' in pkg and "@vscode/test-electron" in pkg

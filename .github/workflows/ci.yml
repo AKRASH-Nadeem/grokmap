@@ -198,6 +198,11 @@ jobs:
           GROKMAP_TEST_REPO: ${{ runner.temp }}/demo
           GROKMAP_TEST_FILE: src/shopcart/payments/client.py
           GROKMAP_REQUIRE_E2E: "1"
+      # the real VS Code, with the extension loaded: it activates and registers every command
+      - name: Smoke test in VS Code (xvfb)
+        run: xvfb-run -a npm run test:smoke
+        env:
+          GROKMAP_TEST_REPO: ${{ runner.temp }}/demo
 
   vscode-windows:
     # the extension's unit tests on Windows (paths with spaces, .cmd shims, CRLF)
