@@ -127,6 +127,8 @@ or copy [`skills/grokmap/`](skills/grokmap/SKILL.md) into your agent's skills fo
 
 Then just say **"quiz me on the payments module"**, or let the agent offer after it finishes a change.
 
+See a [real quiz transcript from Gemini CLI using gemini-3-pro-preview](docs/agents/gemini-cli.md).
+
 <a id="mcp-server"></a>
 ### MCP server: let your agent check before it edits
 
