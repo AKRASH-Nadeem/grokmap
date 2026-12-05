@@ -64,11 +64,14 @@ def render_report(
     trend: dict | None = None,
     note: str | None = None,
     home: str | None = None,
+    by_person: bool = False,
 ) -> str:
     template = resources.files("grokmap").joinpath("report_template.html").read_text(encoding="utf-8")
     payload = build_payload(scan, result, repo_name, trend, note)
     if home:
         payload["home"] = home
+    # the per-person table ranks people, so it is opt-in (grokmap report --by-person)
+    payload["by_person"] = by_person
     data = json.dumps(payload, separators=(",", ":"))
     # inert inside <script>: no "</script>", "<!--" or entity can change how the page is parsed
     data = data.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")

@@ -72,6 +72,16 @@ def test_mark_errors(mixed_repo, capsys):
     assert run(capsys, "-C", root, "mark", "src/ai.py", "src/bot.py", "--lines", "1-2", "--score", "1")[0] == 2
 
 
+def test_report_has_no_per_person_table_unless_asked(mixed_repo, capsys, tmp_path):
+    root = str(mixed_repo.root)
+    plain, ranked = tmp_path / "a.html", tmp_path / "b.html"
+    assert run(capsys, "-C", root, "report", "-o", str(plain))[0] == 0
+    assert run(capsys, "-C", root, "report", "-o", str(ranked), "--by-person")[0] == 0
+    assert '"by_person":false' in plain.read_text(encoding="utf-8")
+    assert '"by_person":true' in ranked.read_text(encoding="utf-8")
+    assert 'id="by-person-card" hidden' in plain.read_text(encoding="utf-8")
+
+
 def test_report_and_badge(mixed_repo, capsys, tmp_path):
     root = str(mixed_repo.root)
     (mixed_repo.root / "src" / "evil.py").write_text('X = "</script><script>alert(1)</script>"\n')

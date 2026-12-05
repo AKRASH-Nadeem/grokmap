@@ -163,9 +163,9 @@ footer code { font-size: 12px; }
     <div style="overflow-x:auto"><table id="files"><thead><tr><th>File</th><th class="num">Lines</th><th class="num">AI lines</th><th class="num">Not verified</th><th class="num">Debt</th><th>Breakdown</th><th>Written by</th><th>Understood by</th></tr></thead><tbody></tbody></table></div>
   </section>
 
-  <section class="grid2">
+  <section class="grid2" id="by-section">
     <div class="card"><h2>By coding agent</h2><p class="sub">Which tools wrote the code that is still in the repo.</p><table id="by-tool"><thead><tr><th>Agent</th><th class="num">Lines</th><th class="num">Share of AI code</th><th class="num">Understood</th></tr></thead><tbody></tbody></table></div>
-    <div class="card"><h2>By person</h2><p class="sub">AI-written lines each person has shown they understand.</p><table id="by-person"><thead><tr><th>Person</th><th class="num">Lines understood</th><th class="num">Share of AI code</th></tr></thead><tbody></tbody></table></div>
+    <div class="card" id="by-person-card" hidden><h2>By person</h2><p class="sub">AI-written lines each person has shown they understand.</p><table id="by-person"><thead><tr><th>Person</th><th class="num">Lines understood</th><th class="num">Share of AI code</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <footer id="foot"></footer>
@@ -231,7 +231,7 @@ if (DATA.critical) {
 } else {
   const people = Object.keys(T.people);
   $("t-x").textContent = people.length;
-  $("t-x-s").textContent = people.length ? people.slice(0, 2).join(", ") + (people.length > 2 ? "…" : "") : "run grokmap quiz";
+  $("t-x-s").textContent = !people.length ? "run grokmap quiz" : DATA.by_person ? people.slice(0, 2).join(", ") + (people.length > 2 ? "…" : "") : "names per file in the map";
 }
 
 // ---------- stacked bar ----------
@@ -428,6 +428,8 @@ function drawSide() {
   $("by-tool").querySelector("tbody").innerHTML = tools.length ? tools.map(([t, v]) =>
     `<tr><td>${esc(t)}</td><td class="num">${fmt(v)}</td><td class="num">${p1(pct(v, ai))}</td><td class="num">${p1(pct(toolUnd[t] || 0, v))}</td></tr>`).join("")
     : `<tr><td colspan="4" class="empty">No AI-written code detected.</td></tr>`;
+  if (!DATA.by_person) { $("by-section").classList.remove("grid2"); return; }
+  $("by-person-card").hidden = false;
   const people = Object.entries(T.people);
   $("by-person").querySelector("tbody").innerHTML = people.length ? people.map(([p, v]) =>
     `<tr><td>${esc(p)}</td><td class="num">${fmt(v)}</td><td class="num">${p1(pct(v, ai))}</td></tr>`).join("")
@@ -435,7 +437,7 @@ function drawSide() {
 }
 $("q").addEventListener("input", drawFiles);
 $("all").addEventListener("change", drawFiles);
-$("foot").innerHTML = `How this is measured: each meaningful line at HEAD is traced with <code>git blame</code> to the commit that wrote it. Commits carrying an AI agent's marker (for example a <code>Co-Authored-By: Claude</code> trailer, a Copilot or Cursor bot author) count as AI-written. A line counts as understood when someone passed a <code>grokmap quiz</code> on it; if the line changes later, it needs understanding again. Understanding older than the decay window counts as fading. Debt = unread lines + half of skimmed and fading lines, divided by all lines. <br>Made with <a href="https://github.com/Aadithya-kl/grokmap">Grok-map</a> <a href="https://github.com/Aadithya-kl/grokmap/releases/tag/v${esc(DATA.version || "")}">${esc(DATA.version || "")}</a>${DATA.home ? ` · <a href="${esc(DATA.home)}">Home</a>` : ""}.`;
+$("foot").innerHTML = `How this is measured: each meaningful line at HEAD is traced with <code>git blame</code> to the commit that wrote it. Commits carrying an AI agent's marker (for example a <code>Co-Authored-By: Claude</code> trailer, a Copilot or Cursor bot author) count as AI-written. A line counts as understood when someone passed a <code>grokmap quiz</code> on it; if the line changes later, it needs understanding again. Understanding older than the decay window counts as fading. Debt = unverified lines + half of skimmed and fading lines, divided by all lines. <br>Made with <a href="https://github.com/Aadithya-kl/grokmap">Grok-map</a> <a href="https://github.com/Aadithya-kl/grokmap/releases/tag/v${esc(DATA.version || "")}">${esc(DATA.version || "")}</a>${DATA.home ? ` · <a href="${esc(DATA.home)}">Home</a>` : ""}.`;
 
 // ---------- trend ----------
 function drawTrend() {

@@ -221,7 +221,7 @@ def cmd_report(args) -> int:
     scan, res = _analyze(root, cfg, args.no_cache)
     out = Path(args.output) if args.output else root / "grokmap-report.html"
     by, buckets = trend.collect(root, cfg)
-    html = render_report(scan, res, args.name or root.name, trend.to_json(by, buckets), args.note, args.home_url)
+    html = render_report(scan, res, args.name or root.name, trend.to_json(by, buckets), args.note, args.home_url, args.by_person)
     write_report(out, html, None if args.output else root)
     print(f"grokmap: wrote {out}")
     if args.open:
@@ -744,6 +744,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--name", help="project name shown in the report")
     s.add_argument("--open", action="store_true", help="open it in a browser")
     s.add_argument("--note", help="a line of text shown under the title (e.g. 'Demo data')")
+    s.add_argument("--by-person", action="store_true", help="add a table of how many AI lines each person understands")
     s.add_argument("--no-cache", action="store_true")
     s.set_defaults(func=cmd_report)
 
