@@ -14,6 +14,7 @@
 
 - The Action's description is shorter, so it can be listed on the GitHub Marketplace.
 - The extension's release workflow waits for PyPI by retrying `pip install` itself.
+- The extension is published to Open VSX with Trusted Publishing (no token); the old token is only a fallback.
 - ESLint 10 for the VS Code extension. Dependabot no longer proposes updates that can't work (`@types/vscode` past the engine, `@types/node` past Node 20, TypeScript 7).
 
 ## [0.8.1] - 2026-12-05

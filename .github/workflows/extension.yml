@@ -77,13 +77,13 @@ jobs:
         # also when only the Marketplace step failed, but never after a failed test or build
         if: success() || steps.marketplace.outcome == 'failure'
         env:
-          # Open VSX only allows Trusted Publishing once the namespace is claimed and a first
-          # version exists, so the first publishes use the OVSX_PAT secret. Delete the secret
-          # after registering this workflow as the namespace's trusted publisher.
+          # extension.yml is registered as the namespace's trusted publisher (OIDC). The OVSX_PAT
+          # secret is only a fallback now; delete it once a release has gone out without the warning.
           OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: |
-          if [ -n "$OVSX_PAT" ]; then
-            npx --yes ovsx@1.4.0 publish grokmap-*.vsix --skip-duplicate
-          else
-            npx --yes ovsx@1.4.0 publish grokmap-*.vsix --trusted-publishing --skip-duplicate
+          if env -u OVSX_PAT npx --yes ovsx@1.4.0 publish grokmap-*.vsix --trusted-publishing --skip-duplicate; then
+            exit 0
           fi
+          if [ -z "$OVSX_PAT" ]; then exit 1; fi
+          echo "::warning title=Open VSX::Trusted Publishing failed, so the OVSX_PAT token was used. Check the registration on open-vsx.org."
+          npx --yes ovsx@1.4.0 publish grokmap-*.vsix --skip-duplicate
