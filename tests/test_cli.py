@@ -20,6 +20,15 @@ def test_status_and_json(mixed_repo, capsys):
     assert data["total"]["ai"] == 12 and data["files"]["src/bot.py"]["tools"] == {"copilot": 5}
 
 
+def test_status_json_out_matches_json_from_one_run(mixed_repo, capsys, tmp_path):
+    root = str(mixed_repo.root)
+    _, plain_json, _ = run(capsys, "-C", root, "status", "--json")
+    target = tmp_path / "out.json"
+    code, out, _ = run(capsys, "-C", root, "status", "--markdown", "--json-out", str(target))
+    assert code == 0 and out.startswith("### Grok-map")
+    assert json.loads(target.read_text(encoding="utf-8")) == json.loads(plain_json)
+
+
 def test_check_exit_codes(mixed_repo, capsys):
     root = str(mixed_repo.root)
     assert run(capsys, "-C", root, "check")[0] == 1

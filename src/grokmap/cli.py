@@ -115,7 +115,7 @@ def _debt_label(pct: float, ai: int) -> str:
 def cmd_status(args) -> int:
     root, cfg = _context(args)
     scan, res = _analyze(root, cfg, args.no_cache)
-    if args.json:
+    if args.json or args.json_out:
         from grokmap import owners
 
         owner_rules = owners.rules(root, cfg)
@@ -133,8 +133,13 @@ def cmd_status(args) -> int:
                 for p, s in sorted(res.files.items())
             },
         }
-        print(json.dumps({"schema_version": SCHEMA_VERSION, **out}, indent=2))
-        return 0
+        text = json.dumps({"schema_version": SCHEMA_VERSION, **out}, indent=2)
+        if args.json_out:
+            # one scan for both the JSON and the summary (the Action reads both)
+            safe_write(Path(args.json_out), text + "\n")
+        if args.json:
+            print(text)
+            return 0
     if args.markdown:
         print(_markdown_summary(root.name, scan.head, res, args.top))
         return 0
@@ -729,6 +734,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--top", type=int, default=10)
     s.add_argument("--json", action="store_true", help="machine-readable output")
     s.add_argument("--markdown", action="store_true", help="markdown summary (for PR comments and CI job summaries)")
+    s.add_argument("--json-out", metavar="FILE", help="also write the --json output to FILE, from the same scan")
     s.add_argument("--no-cache", action="store_true")
     s.set_defaults(func=cmd_status)
 
