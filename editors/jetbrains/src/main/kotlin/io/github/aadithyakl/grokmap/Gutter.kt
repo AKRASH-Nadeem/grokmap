@@ -2,7 +2,6 @@ package io.github.aadithyakl.grokmap
 
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
-import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.editor.Document
 import com.intellij.openapi.editor.Editor
@@ -150,7 +149,8 @@ class GrokmapGutter(private val project: Project) : Disposable {
             ApplicationManager.getApplication().invokeLater({ clear(doc) }, project.disposed)
             return
         }
-        val text = ReadAction.compute<String, RuntimeException> { doc.text }
+        // an immutable snapshot: safe to read off the UI thread without a read action
+        val text = doc.immutableCharSequence.toString()
         val path = File(file.path)
         val data = try {
             Json.fileData(Cli.run(listOf("lines", path.path, "--json", "--stdin"), path.parentFile, text))

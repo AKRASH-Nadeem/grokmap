@@ -12,15 +12,12 @@ import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.wm.ToolWindow
-import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.icons.AllIcons
 import com.intellij.ui.ColoredListCellRenderer
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
-import com.intellij.ui.content.ContentFactory
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.event.KeyAdapter
@@ -31,15 +28,6 @@ import java.io.File
 import javax.swing.DefaultListModel
 import javax.swing.JList
 import javax.swing.JPanel
-
-class GrokmapToolWindowFactory : ToolWindowFactory, DumbAware {
-    override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        val panel = GrokmapPanel(project)
-        val content = ContentFactory.getInstance().createContent(panel, "", false)
-        toolWindow.contentManager.addContent(content)
-        panel.load()
-    }
-}
 
 /** The repository's debt and its riskiest files; double-click (or Enter) opens one. */
 class GrokmapPanel(private val project: Project) : JPanel(BorderLayout()) {
