@@ -52,3 +52,12 @@ def test_one_word_for_the_unverified_state():
         f"{f.name}:{n}" for f in files for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1) if old.search(line)
     ]
     assert not hits, hits
+
+
+def test_site_uses_video_and_pages_copies_files_that_exist():
+    site = _read("site/index.html")
+    assert "demo.gif" not in site and 'src="demo.mp4"' in site and 'poster="demo-poster.webp"' in site
+    assert "prefers-reduced-motion" in site and " autoplay" not in site.split("<video", 1)[1].split(">", 1)[0]
+    pages = _read(".github/workflows/pages.yml")
+    copied = [w for line in pages.splitlines() if "cp docs/" in line for w in line.split() if w.startswith("docs/")]
+    assert copied and all((ROOT / w).is_file() for w in copied), copied

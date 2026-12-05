@@ -34,7 +34,7 @@ nav.top a.gh { color: var(--ink); border: 1px solid var(--line); padding: 6px 12
 .btn.ghost { border: 1px solid var(--line); color: var(--ink); }
 .install { margin-top: 22px; display: block; max-width: 100%; overflow-x: auto; }
 .shot { margin: 36px 0 8px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 18px 50px rgba(0,0,0,.12); }
-.shot img { display: block; width: 100%; }
+.shot img, .shot video { display: block; width: 100%; height: auto; }
 section { padding: 44px 0; border-top: 1px solid var(--line); }
 section h2 { font-size: clamp(26px, 3.4vw, 34px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -.01em; }
 section p.sub { color: var(--ink-2); margin: 0 0 26px; max-width: 760px; }

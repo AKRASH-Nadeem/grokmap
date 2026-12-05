@@ -77,7 +77,11 @@
     </div>
     <div class="install"><pre><code>pipx install grokmap        # or: uvx grokmap status
 grokmap status</code></pre></div>
-    <div class="shot"><img src="demo.gif" alt="A coding agent calls Grok-map before editing a payments module, sees that 35 AI-written lines were never verified, keeps the change small, quizzes the developer and records the result while the editor gutter turns from red to green" width="1200" height="675"></div>
+    <div class="shot"><video id="demo" src="demo.mp4" poster="demo-poster.webp" muted loop playsinline controls preload="metadata" width="1200" height="675" aria-label="A coding agent calls Grok-map before editing a payments module, sees that 35 AI-written lines were never verified, keeps the change small, quizzes the developer and records the result while the editor gutter turns from red to green"></video></div>
+    <script>
+      // plays only when the visitor hasn't asked for reduced motion; otherwise the poster stays
+      (() => { const v = document.getElementById("demo"); if (!matchMedia("(prefers-reduced-motion: reduce)").matches) v.autoplay = true, v.play().catch(() => {}); })();
+    </script>
     <div class="shot"><picture>
       <source media="(prefers-color-scheme: dark)" srcset="report-dark.png">
       <img src="report-light.png" alt="Grok-map report showing 39% comprehension debt, who understands each line, a weekly chart of AI-written code by agent, and a treemap of files colored by debt" width="1200" height="2327" loading="lazy">
@@ -98,7 +102,7 @@ grokmap status</code></pre></div>
 <section><div class="wrap">
   <h2>In VS Code: see it, then fix it in two minutes</h2>
   <p class="sub">The Grok-map extension adds a panel to the sidebar. Pick any repository and see how much of its AI-written code anyone understands, which files and folders nobody has verified, and what your branch adds before you push. Then take a quiz right there: the AI model you already have in VS Code writes and grades it, and the result goes into the ledger your team shares. No API keys. No model? One click hands the quiz to Claude Code, Copilot Chat, Kilo Code or Cursor.</p>
-  <div class="shot"><img src="vscode-panel.png" alt="The Grok-map panel in VS Code: a dashboard with 0% of AI-written code understood and a branch with 46 unverified AI lines, a quiz start screen with Quick and Thorough options, and a graded result of 67% with a Commit to git button" width="1400" height="1067" loading="lazy"></div>
+  <div class="shot"><picture><source srcset="vscode-panel.webp" type="image/webp"><img src="vscode-panel.png" alt="The Grok-map panel in VS Code: a dashboard with 0% of AI-written code understood and a branch with 46 unverified AI lines, a quiz start screen with Quick and Thorough options, and a graded result of 67% with a Commit to git button" width="1400" height="1067" loading="lazy"></picture></div>
   <div class="cta" style="margin-top:18px">
     <a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=aadithya-kl.grokmap">Get it on the VS Code Marketplace</a>
   </div>
