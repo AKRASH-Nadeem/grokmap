@@ -1,6 +1,7 @@
 // Runs inside VS Code's extension host (see ./run). Checks the packaged extension activates in a
 // git repository and registers every command it declares.
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
 import * as vscode from "vscode";
 
 export async function run(): Promise<void> {
@@ -16,5 +17,6 @@ export async function run(): Promise<void> {
 
   // a command that only reads: it must not throw with the demo repository open
   await vscode.commands.executeCommand("grokmap.refresh");
-  console.log(`grokmap smoke: active, ${declared.length} commands registered`);
+  const marker = process.env.GROKMAP_SMOKE_MARKER;
+  if (marker) fs.writeFileSync(marker, JSON.stringify({ active: ext.isActive, commands: declared.length }));
 }
