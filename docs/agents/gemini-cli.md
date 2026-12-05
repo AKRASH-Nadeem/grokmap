@@ -1,12 +1,12 @@
 # Gemini CLI quiz transcript
 
-A real Grok-map quiz run in Gemini CLI using gemini-3-pro-preview on 2026-11-30.
+A real Grok-map quiz run in Gemini CLI using gemini-3-pro-preview on 2026-11-30. The quiz was run in Spanish.
 
 ## Setup
 
 Environment: Linux, Python 3.11.7, Grok-map 0.7.3, Gemini CLI using gemini-3-pro-preview.
 
-The agent read the skill from this checkout at [`skills/grokmap/SKILL.md`](../../skills/grokmap/SKILL.md). No separate Copilot CLI was used.
+The agent read the skill from this checkout at [`skills/grokmap/SKILL.md`](../../skills/grokmap/SKILL.md).
 
 From a Grok-map clone, install the package and skill, then create the demo:
 
