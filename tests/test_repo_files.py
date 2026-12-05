@@ -30,3 +30,14 @@ def test_plugin_icon_is_a_file_inside_the_plugin():
     assert icon.startswith("./") and ".." not in icon
     path = ROOT / "plugins/grokmap" / icon[2:]
     assert path.is_file() and path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_action_installs_a_hash_locked_build_backend():
+    action = _read("action.yml")
+    lock = _read("scripts/action-build-requirements.txt")
+    assert "--require-hashes" in action and "scripts/action-build-requirements.txt" in action
+    pins = [line for line in lock.splitlines() if line and not line.startswith((" ", "#"))]
+    assert any(p.startswith("hatchling==") for p in pins)
+    for pin in pins:
+        assert "==" in pin and pin.endswith("\\"), pin  # every pin is followed by its --hash lines
+    assert action.count(" status ") == 1, "the Action should scan once for JSON and summary"

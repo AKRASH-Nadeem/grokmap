@@ -70,10 +70,11 @@ runs:
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
-      # a pinned build backend, not whatever hatchling is newest today
+      # The build backend comes from a hash-locked file, so every run installs the same bytes;
+      # grokmap itself has no runtime dependencies, and it is built from this exact Action ref.
       run: |
-        python -m pip install --quiet "hatchling==1.33.0" "hatch-fancy-pypi-readme==25.1.0"
-        python -m pip install --quiet --no-build-isolation "$ACTION_PATH"
+        python -m pip install --quiet --require-hashes --only-binary :all: -r "$ACTION_PATH/scripts/action-build-requirements.txt"
+        python -m pip install --quiet --no-build-isolation --no-deps "$ACTION_PATH"
 
     - name: Check history depth
       shell: bash
@@ -123,8 +124,8 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       run: |
-        grokmap $GROKMAP_FLAGS status --json > "$RUNNER_TEMP/grokmap.json"
-        grokmap $GROKMAP_FLAGS status --markdown --top 10 >> "$GITHUB_STEP_SUMMARY"
+        # one scan gives both the JSON (for the outputs below) and the job summary
+        grokmap $GROKMAP_FLAGS status --markdown --top 10 --json-out "$RUNNER_TEMP/grokmap.json" >> "$GITHUB_STEP_SUMMARY"
         python - "$RUNNER_TEMP/grokmap.json" >> "$GITHUB_OUTPUT" <<'PY'
         import json, sys
         t = json.load(open(sys.argv[1]))["total"]
