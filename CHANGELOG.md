@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## [0.8.2] - 2026-12-05
+
+### Added
+
+- **JetBrains plugin** (`editors/jetbrains`, IntelliJ-based IDEs 2025.3 and newer): gutter colours for AI-written lines that follow unsaved edits, with a tooltip naming the agent, the commit and who understands the code; a Grok-map tool window with the repository's debt and riskiest files; and *Quiz Me on This File*, which writes the quiz brief for your coding agent. CI runs its tests and the JetBrains Plugin Verifier; each release attaches the zip, and publishes it to the JetBrains Marketplace once a token is configured.
+- Python 3.15 is tested in CI and listed as supported. The Docker image runs on `python:3.15-slim`.
+- A Gemini CLI quiz transcript in `docs/agents/` (thanks @jonhsmi).
+
+### Changed
+
+- The Action's description is shorter, so it can be listed on the GitHub Marketplace.
+- The extension's release workflow waits for PyPI by retrying `pip install` itself.
+- ESLint 10 for the VS Code extension. Dependabot no longer proposes updates that can't work (`@types/vscode` past the engine, `@types/node` past Node 20, TypeScript 7).
+
 ## [0.8.1] - 2026-12-05
 
 Loose ends from the 0.8.0 review: one word for unverified code, a report that doesn't rank people by default, a reproducible Action install, and lighter media.

@@ -3,7 +3,7 @@
     "grokmap": {
       "command": "uvx",
       "args": [
-        "grokmap-mcp@0.8.1"
+        "grokmap-mcp@0.8.2"
       ]
     }
   }

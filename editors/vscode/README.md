@@ -2,7 +2,7 @@
 
 **See which AI-written code nobody on your team understands, and fix it with a 2-minute quiz.**
 
-![The Grok-map panel: a dashboard, a quiz question and a graded result](https://raw.githubusercontent.com/Aadithya-kl/grokmap/v0.8.1/docs/vscode-panel.png)
+![The Grok-map panel: a dashboard, a quiz question and a graded result](https://raw.githubusercontent.com/Aadithya-kl/grokmap/v0.8.2/docs/vscode-panel.png)
 
 Grok-map traces every line to the commit that wrote it, recognises commits made by AI coding agents (Claude Code, Copilot, Cursor, Codex, Aider, Devin, Gemini…), and checks them against a ledger, kept in git, of who has *shown* they understand that code.
 
