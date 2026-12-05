@@ -1,6 +1,6 @@
 {
   "name": "grokmap",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Measure comprehension debt: quiz yourself on AI-written code and map what your team actually understands.",
   "author": {
     "name": "K. L. Aadithya",

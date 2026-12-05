@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## [0.8.3] - 2026-12-05
+
+### Changed
+
+- **JetBrains plugin:** no deprecated or experimental IntelliJ API usages left (the Plugin Verifier reported 5 and 6 for 0.8.2). The tool window factory is a Java class, and the gutter reads the editor text without the deprecated `ReadAction.compute`.
+- **Wording:** `grokmap check`, the `status` file table and one MCP field description said "unread"; they now say "unverified" like the rest. JSON keys are unchanged.
+
 ## [0.8.2] - 2026-12-05
 
 ### Added

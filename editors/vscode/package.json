@@ -2,7 +2,7 @@
   "name": "grokmap",
   "displayName": "Grok-map: who understands this code?",
   "description": "See which AI-written code nobody on your team understands, and fix it with a 2-minute quiz. A dashboard in the sidebar, colours in the gutter, quizzes run by VS Code's AI or your own assistant.",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "publisher": "aadithya-kl",
   "license": "MIT",
   "icon": "media/icon.png",

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "grokmap-mcp"
-version = "0.8.2"
+version = "0.8.3"
 description = "MCP server for Grok-map: lets coding agents see which AI-written code nobody on the team understands, and quiz you on it."
 readme = "README.md"
 license = "MIT"
@@ -27,7 +27,7 @@ classifiers = [
   "Topic :: Software Development :: Quality Assurance",
   "Topic :: Software Development :: Version Control :: Git",
 ]
-dependencies = ["grokmap[mcp]==0.8.2"]
+dependencies = ["grokmap[mcp]==0.8.3"]
 
 [project.urls]
 Homepage = "https://aadithya-kl.github.io/grokmap/"
