@@ -206,7 +206,7 @@ def pick_base(root: Path, remote: str | None, remote_sha: str) -> str | None:
 
 
 def check_push(root: Path, cfg: Config, remote: str | None, updates: list[tuple[str, str, str, str]]) -> tuple[int, list[str]]:
-    """Return (unread AI lines in the push, message lines). Only the branch checked out (HEAD) is examined."""
+    """Return (unverified AI lines in the push, message lines). Only the branch checked out (HEAD) is examined."""
     head = gitutil.run_git(["rev-parse", "HEAD"], root).strip()
     for local_ref, local_sha, _remote_ref, remote_sha in updates:
         if local_sha == ZERO or local_sha != head:

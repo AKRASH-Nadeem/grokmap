@@ -86,7 +86,9 @@ class PathRisk(_Model):
         description="Who should understand this code (.grokmap.toml owners or CODEOWNERS). Suggest them as reviewers.",
     )
     owners_not_checked: list[str] | None = Field(default=None, description="Owners who haven't shown they understand it yet.")
-    most_unread_files: list[UnreadFile] | None = Field(default=None, description="For folders: files with the most unread lines.")
+    most_unread_files: list[UnreadFile] | None = Field(
+        default=None, description="For folders: files with the most unverified lines."
+    )
 
 
 class ComprehensionRisk(_Model):

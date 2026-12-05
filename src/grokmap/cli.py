@@ -22,7 +22,7 @@ from grokmap.report import render_report, write_report
 from grokmap.scan import STATE_GITIGNORE, scan_repo
 from grokmap.score import evaluate
 
-ROW = "{:<52} {:>7} {:>7} {:>7} {:>7}"
+ROW = "{:<52} {:>7} {:>7} {:>10} {:>7}"
 
 
 def _use_color() -> bool:
@@ -175,7 +175,7 @@ def cmd_status(args) -> int:
     risky = sorted(((p, s) for p, s in res.files.items() if s.debt > 0), key=lambda x: -x[1].debt)[: args.top]
     if risky:
         print()
-        print(_c(ROW.format("Riskiest files", "lines", "AI", "unread", "debt"), "1"))
+        print(_c(ROW.format("Riskiest files", "lines", "AI", "unverified", "debt"), "1"))
         for p, s in risky:
             name = p if len(p) <= 52 else "…" + p[-51:]
             print(ROW.format(name, s.lines, s.ai, s.unread, f"{s.debt_pct:.0f}%"))
@@ -339,7 +339,7 @@ def cmd_check(args) -> int:
         for p in worst:
             s = res.files[p]
             if s.debt > 0:
-                print(f"  {p}: {s.unread} unread AI lines, {s.debt_pct:.0f}% debt")
+                print(f"  {p}: {s.unread} unverified AI lines, {s.debt_pct:.0f}% debt")
         print("Run `grokmap quiz <file>` with your coding agent to bring it down.")
     return 0 if ok else 1
 

@@ -45,7 +45,10 @@ def test_action_installs_a_hash_locked_build_backend():
 
 def test_one_word_for_the_unverified_state():
     """User-facing text says "not verified" / "unverified", never checked/unread variants."""
-    old = re.compile(r"\bnobody (has )?checked\b|\bnot checked\b|\bunchecked\b|\bnever checked\b", re.I)
+    old = re.compile(
+        r"\bnobody (has )?checked\b|\bnot checked\b|\bunchecked\b|\bnever checked\b|\bunread (AI )?lines\b|\"unread\", \"debt\"",
+        re.I,
+    )
     src = ROOT / "src/grokmap"
     files = [*src.glob("*.py"), src / "report_template.html", *(ROOT / "editors/vscode/src").glob("*.ts")]
     hits = [
