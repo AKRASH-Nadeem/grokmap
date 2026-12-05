@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "grokmap"
-version = "0.8.0"
+version = "0.8.1"
 description = "Measure comprehension debt: the AI-written code in your repo that nobody understands."
 dynamic = ["readme"]
 license = "MIT"
@@ -50,11 +50,11 @@ path = "README.md"
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '(src="|\]\()(?!https?://|#|mailto:)([^")]+\.(?:png|gif|svg|jpg|jpeg|webp))'
-replacement = '\1https://raw.githubusercontent.com/Aadithya-kl/grokmap/main/\2'
+replacement = '\1https://raw.githubusercontent.com/Aadithya-kl/grokmap/v0.8.1/\2'
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
 pattern = '\]\((?!https?://|#|mailto:)([^)]+)\)'
-replacement = '](https://github.com/Aadithya-kl/grokmap/blob/main/\1)'
+replacement = '](https://github.com/Aadithya-kl/grokmap/blob/v0.8.1/\1)'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/grokmap"]

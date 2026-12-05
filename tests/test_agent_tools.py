@@ -152,6 +152,15 @@ def test_all_version_numbers_agree():
     }
     assert len(versions) == 1, versions
     assert mcp_pkg["dependencies"] == [f"grokmap[mcp]=={grokmap.__version__}"]
+    # README images on PyPI and the Marketplace point at this release's tag, not main
+    tag = f"/v{grokmap.__version__}/"
+    pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
+    subs = pyproject.split("fancy-pypi-readme.substitutions", 1)[1].split("[tool.hatch.build", 1)[0]
+    assert subs.count(tag) == 2 and "/main/" not in subs
+    vsreadme = (root / "editors/vscode/README.md").read_text(encoding="utf-8")
+    assert "raw.githubusercontent.com" in vsreadme and all(
+        tag in u for u in re.findall(r"https://raw\.githubusercontent\.com/\S+", vsreadme)
+    )
     readme = (root / "packages/grokmap-mcp/README.md").read_text()
     assert re.search(rf"mcp-name: {re.escape(server['name'])}\s", readme)
 

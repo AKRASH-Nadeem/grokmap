@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## [0.8.1] - 2026-12-05
+
+Loose ends from the 0.8.0 review: one word for unverified code, a report that doesn't rank people by default, a reproducible Action install, and lighter media.
+
+### Changed
+
+- **Wording:** code nobody has shown they understand is now "not verified" / "unverified" everywhere (CLI, PR comment, report, digest, hook, MCP descriptions, VS Code, Neovim, skills). JSON keys and flags (`unread`, `--max-unread`) are unchanged.
+- **Report:** the per-person table is off by default; `grokmap report --by-person` adds it back. Who understands each file is still shown per file.
+- **Action:** one `status` scan feeds both the job summary and the outputs, and the build backend is installed from a hash-locked file (`--require-hashes`).
+- **Site:** the demo is a 250 KB video with a poster (it stays still under reduced motion) instead of a 760 KB GIF, and the VS Code screenshot is served as WebP.
+- **Docker:** the base image is pinned by digest.
+- **Packaging:** README images on PyPI and the VS Code Marketplace point at the release tag instead of `main`.
+
+### Added
+
+- `grokmap status --json-out FILE` writes the `--json` document from the same scan as the summary.
+- The Claude Code plugin has an icon and documentation/support links.
+- A smoke test that starts a real VS Code with the extension (CI, under xvfb).
+
 ## [0.8.0] - 2026-12-05
 
 The ledger now means what it says: a result can only be recorded for code someone was actually quizzed on, by a person, for the lines they saw. Scans follow history, detection matches agents rather than first names, CI gates use the base branch's ledger, and there are new team features.
