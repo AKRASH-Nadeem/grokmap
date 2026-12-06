@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **VS Code extension:** Vietnamese (`vi`) translation.
+
 ## [0.8.3] - 2026-12-05
 
 ### Changed
