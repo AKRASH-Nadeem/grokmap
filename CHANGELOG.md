@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `--json` flag for `grokmap check` and `grokmap who`, emitting structured JSON with `schema_version` while preserving `check` exit codes.
+
 ## [0.8.3] - 2026-12-05
 
 ### Changed

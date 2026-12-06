@@ -135,3 +135,40 @@ def test_text_outputs(mixed_repo, capsys):
     assert code == 0 and "understood" in out
     code, out, _ = run(capsys, "-C", root, "config")
     assert code == 0 and "pass_score" in out and "decay_days" in out
+
+
+def test_check_json(mixed_repo, capsys):
+    root = str(mixed_repo.root)
+    code, out, _ = run(capsys, "-C", root, "check", "--json")
+    assert code == 1
+    data = json.loads(out)
+    assert data["schema_version"] == 1
+    assert data["ok"] is False
+    assert data["scope"] == "repository"
+    assert data["debt_pct"] > data["limit"]
+    assert data["worst_files"] and all({"path", "unread", "debt_pct"} <= set(f) for f in data["worst_files"])
+
+    code, out, _ = run(capsys, "-C", root, "check", "--max-debt", "80", "--json")
+    assert code == 0
+    data = json.loads(out)
+    assert data["ok"] is True and data["limit"] == 80 and data["worst_files"] == []
+
+    code, out, _ = run(capsys, "-C", root, "check", "--critical", "--json")
+    assert code == 0
+    data = json.loads(out)
+    assert data["ok"] is True and data["scope"] == "critical paths" and data["skipped"] is True
+
+
+def test_who_json(mixed_repo, capsys):
+    root = str(mixed_repo.root)
+    run(capsys, "-C", root, "mark", "src/ai.py", "--score", "1", "--who", "dev@example.com")
+    code, out, _ = run(capsys, "-C", root, "who", "src", "--json")
+    assert code == 0
+    data = json.loads(out)
+    assert data["schema_version"] == 1
+    assert data["path"] == "src"
+    assert data["ai_lines"] == 12
+    assert data["lines"] > 0
+    assert isinstance(data["debt_pct"], float)
+    assert data["people"] == [{"person": "dev@example.com", "lines": 7, "pct": 58.3}]
+    assert isinstance(data["owners"], list)

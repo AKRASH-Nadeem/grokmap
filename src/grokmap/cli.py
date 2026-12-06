@@ -327,19 +327,55 @@ def cmd_check(args) -> int:
     stats = res.critical if args.critical else res.total
     scope = "critical paths" if args.critical else "repository"
     if args.critical and not res.critical_files:
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "schema_version": SCHEMA_VERSION,
+                        "ok": True,
+                        "scope": scope,
+                        "debt_pct": 0.0,
+                        "limit": limit,
+                        "skipped": True,
+                        "reason": "no critical paths configured",
+                        "worst_files": [],
+                    },
+                    indent=2,
+                )
+            )
+            return 0
         print("grokmap check: no critical paths configured (set `critical = [...]` in .grokmap.toml); skipping.")
         return 0
     ok = stats.debt_pct <= limit
-    verdict = _c("PASS", "32") if ok else _c("FAIL", "31")
-    print(f"grokmap check {verdict}: {scope} comprehension debt {stats.debt_pct:.1f}% (limit {limit:.0f}%)")
+    worst_files = []
     if not ok:
         files = res.critical_files if args.critical else list(res.files)
         worst = sorted(files, key=lambda p: -res.files[p].debt)[:5]
-        print("Biggest contributors:")
         for p in worst:
             s = res.files[p]
             if s.debt > 0:
-                print(f"  {p}: {s.unread} unverified AI lines, {s.debt_pct:.0f}% debt")
+                worst_files.append({"path": p, "unread": s.unread, "debt_pct": round(s.debt_pct, 1)})
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "schema_version": SCHEMA_VERSION,
+                    "ok": ok,
+                    "scope": scope,
+                    "debt_pct": round(stats.debt_pct, 1),
+                    "limit": limit,
+                    "worst_files": worst_files,
+                },
+                indent=2,
+            )
+        )
+        return 0 if ok else 1
+    verdict = _c("PASS", "32") if ok else _c("FAIL", "31")
+    print(f"grokmap check {verdict}: {scope} comprehension debt {stats.debt_pct:.1f}% (limit {limit:.0f}%)")
+    if not ok:
+        print("Biggest contributors:")
+        for item in worst_files:
+            print(f"  {item['path']}: {item['unread']} unverified AI lines, {item['debt_pct']:.0f}% debt")
         print("Run `grokmap quiz <file>` with your coding agent to bring it down.")
     return 0 if ok else 1
 
@@ -455,15 +491,44 @@ def cmd_who(args) -> int:
     agg = Stats()
     for p in matches:
         agg.add(res.files[p])
+    from grokmap import owners
+
+    owned_by = owners.owners_of(matches, owners.rules(root, cfg))
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "schema_version": SCHEMA_VERSION,
+                    "path": path,
+                    "lines": agg.lines,
+                    "ai_lines": agg.ai,
+                    "debt_pct": round(agg.debt_pct, 1),
+                    "people": [
+                        {
+                            "person": person,
+                            "lines": n,
+                            "pct": round(100 * n / max(agg.ai, 1), 1),
+                        }
+                        for person, n in agg.people.most_common()
+                    ],
+                    "owners": [
+                        {
+                            "owner": o,
+                            "checked": owners.checked(o, dict(agg.people)),
+                        }
+                        for o in owned_by
+                    ],
+                },
+                indent=2,
+            )
+        )
+        return 0
     print(f"{path}: {agg.lines:,} lines, {agg.ai:,} written by AI, debt {agg.debt_pct:.1f}%")
     if agg.people:
         for person, n in agg.people.most_common():
             print(f"  {person}: understands {n:,} of {agg.ai:,} AI lines ({100 * n / max(agg.ai, 1):.0f}%)")
     else:
         print("  Nobody has shown they understand the AI-written code here yet.")
-    from grokmap import owners
-
-    owned_by = owners.owners_of(matches, owners.rules(root, cfg))
     if owned_by:
         marks = [f"{o} ({'checked' if owners.checked(o, dict(agg.people)) else 'not verified yet'})" for o in owned_by]
         print(f"  Owners: {', '.join(marks)}")
@@ -785,6 +850,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--critical", action="store_true", help="only check paths listed as critical in config")
     s.add_argument("--no-cache", action="store_true")
     s.add_argument("--allow-shallow", action="store_true", help="decide even on a shallow clone (numbers will be incomplete)")
+    s.add_argument("--json", action="store_true", help="print the check result as JSON")
     s.set_defaults(func=cmd_check)
 
     s = sub.add_parser("quiz", help="print a quiz brief for your coding agent")
@@ -824,6 +890,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("who", help="who understands the AI-written code in a file or folder")
     s.add_argument("path", nargs="?", default=".", help="file or folder (default: the current folder)")
+    s.add_argument("--json", action="store_true", help="print the ownership breakdown as JSON")
     s.set_defaults(func=cmd_who)
 
     s = sub.add_parser("critical", help="mark files or folders as critical paths (adds them to critical in .grokmap.toml)")
